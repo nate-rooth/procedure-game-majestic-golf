@@ -3,7 +3,7 @@
 **Nine holes on a barrier island, from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
 The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 137 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 138 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -60,12 +60,16 @@ Par 33, 2,468 yards. The round takes a day, and there is no night in it: the sun
 
 You stand behind the ball. **Where you look is where you aim**: a dashed line on the ground shows the way the shot will start, and nothing more.
 
+**The bag:** driver, 3 wood, 4 to 9 iron, pitching, sand and lob wedge, a chip that lands short and runs, and a putter in three lengths of stroke (20, 60 and 100 feet for the whole bar), so that a short putt or a little pitch still uses most of the bar. A club is suggested for every shot.
+
+**Backspin.** A cleanly struck wedge checks on the green and stays where it lands, within a yard or two; a 7 iron runs on about 8 yards and a long iron more. Spin needs a clean strike off a good lie: out of rough or sand, or struck off the sweet spot, the ball comes out with less of it and runs. Off the green nothing checks much, and the chip is the club that is meant to run.
+
 Judging the shot is yours. The display tells you what a caddie would: how far the pin is, how much higher or lower it stands, what the ball is lying on, how the wind blows, and how far each club carries over flat ground in still air. Allowing for the wind, the slope and the lie, and choosing where on the bar to stop, is the game.
 
 **Three taps make a swing**, as in the classic golf games:
 
 1. **Tap** and the marker runs up the bar: the backswing.
-2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. For the putter the far end is 60 feet on a flat green. Left alone, the marker turns at the top for a full swing.
+2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes a little over two seconds to reach the far end, so a half swing is easy to pick out. Left alone, it turns at the top for a full swing.
 3. The marker runs back down. **Tap once more as it crosses the line** it started from. On the line, in the pale band, the shot flies straight. Early and it slides right; late and it turns left; the further off, the more it bends and the less it carries, most of all with the long clubs and from a poor lie. No third tap at all is a weak pull.
 
 A line of text tells you how you struck it. Once the swing has begun the aim is fixed.
@@ -133,7 +137,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 - **Water.** One sheet for the whole sea. Where the water stands and how deep it is are worked out per pixel from the ground height, which is how the waves run up the beach and the foam follows the shoaling bottom.
 - **Plants.** Each tree is first described as tubes and flat foliage cards, then baked at three levels of detail. Fronds, leaves and seed heads are not textures: the shape on each card is computed in the pixel shader.
 - **Light.** Where the sun stands follows from the hole's place in the round; the lower it is, the warmer the light, the sky and the haze. Shadows of the whole island are baked into one shadow map when a hole is grown, which is why the sun holds still while you play it. Sky, clouds, haze, sand and bark are all formulas.
-- **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill. Each club's place on the swing bar is worked out from its flight over flat ground, so that the bar reads in distance.
+- **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill, and backspin that checks it when it lands on a green. Each club's place on the swing bar is worked out from its flight over flat ground, so that the bar reads in distance.
 - **The yardage book.** As the page loads, the lie of the land of all nine holes is worked out on a coarse grid; a page is drawn from that and from the same shapes that make the fairways, greens and bunkers.
 - **Drawing.** WebGPU directly. No game engine or 3D library is used. A frame at High detail is 50 to 200 draw calls and up to about 1.7 million triangles, depending on the hole.
 - **Sound** is synthesized live with the Web Audio API.
@@ -142,7 +146,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors.
 
 What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
@@ -181,7 +185,8 @@ Some easy first tweaks:
 - **Haze and brightness:** `FA` in `shaders.js`, `EXPO` and `RAYS` in `main.js`
 - **The sun's path through the round:** `sunOf` in `holes.js`; a hole's breeze: its `wind`
 - **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`) in `holes.js`
-- **How far each club goes:** the `CLUBS` table in `golf.js`
+- **How far each club goes and how much it spins:** the `CLUBS` table in `golf.js`
+- **How fast the swing marker moves:** `SW_UP` and `SW_DN` in `golf.js`
 - **How fast the green is:** the fourth number of `L_D` in `golf.js`
 
 ## Credits and license

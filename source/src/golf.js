@@ -4,16 +4,19 @@
 // The game is kept light on purpose. You stand behind the ball; where you look is where you aim; three taps make the
 // swing. The bar shows how far the club in hand carries; judging the shot is yours. Then walk, or fly, wherever you like.
 const BR = 0.02135, YD = 1.09361, GRAV = 9.81, KD = 0.0062;
-// clubs: name, launch angle (degrees), ball speed of a full swing (m/s), lift (backspin), carry of a full swing (yards)
-const CLUBS = [['Driver', 11, 82, 0.0040, 240], ['3 Wood', 12.5, 75, 0.0040, 222], ['4 Iron', 14.5, 63, 0.0045, 192], ['5 Iron', 15.5, 60.5, 0.0041, 180], ['6 Iron', 17, 58, 0.0037, 170],
-  ['7 Iron', 18.5, 55.5, 0.0031, 157], ['8 Iron', 21, 52.5, 0.0025, 145], ['9 Iron', 24, 49, 0.0017, 131], ['Pitching Wedge', 27, 45.5, 0.0007, 117], ['Sand Wedge', 32, 36.5, 0.0003, 90], ['Putter', 0, 0, 0, 0]];
-const PUTTER = CLUBS.length - 1;
+// clubs: name, launch angle (degrees), ball speed of a full swing (m/s), lift in flight, carry of a full swing (yards,
+// measured below), and backspin: how hard the ball checks when it lands (0 runs on, 1 stops dead on a green).
+// The putter comes in three lengths of stroke: the far end of the bar is that many feet on a flat green.
+const CLUBS = [['Driver', 11, 82, 0.0040, 240, 0.12], ['3 Wood', 12.5, 75, 0.0040, 222, 0.2], ['4 Iron', 14.5, 63, 0.0045, 192, 0.36], ['5 Iron', 15.5, 60.5, 0.0041, 180, 0.42], ['6 Iron', 17, 58, 0.0037, 170, 0.5],
+  ['7 Iron', 18.5, 55.5, 0.0031, 157, 0.58], ['8 Iron', 21, 52.5, 0.0025, 145, 0.66], ['9 Iron', 24, 49, 0.0017, 131, 0.75], ['Pitching Wedge', 27, 45.5, 0.0007, 117, 0.85], ['Sand Wedge', 32, 36.5, 0.0003, 90, 0.93],
+  ['Lob Wedge', 40, 27.2, 0.0002, 61, 0.95], ['Chip', 22, 20, 0, 29, 0.25], ['Putter', 0, 0, 0, 100, 0], ['Putter', 0, 0, 0, 60, 0], ['Putter', 0, 0, 0, 20, 0]];
+const PUTTER = CLUBS.length - 3, CHIP = PUTTER - 1, isPutt = (c) => c >= PUTTER;   // the first of the putters; the chip
 // by lie (see LIES): bounce, speed kept along the ground at a bounce, how fast a rolling ball slows (m/s2),
 // share of the swing that reaches the ball, and how far a shot can stray (radians)
 const L_E = [0.22, 0.38, 0.36, 0.32, 0.05, 0.07, 0.08, 0], L_F = [0.5, 0.7, 0.66, 0.62, 0.2, 0.25, 0.25, 0], L_D = [3.6, 1.45, 1.1, 0.62, 6.5, 5.5, 7.5, 9];
 const L_P = [0.88, 1, 1, 1, 0.8, 0.82, 0.62, 1], L_S = [0.022, 0.009, 0.009, 0.004, 0.03, 0.026, 0.045, 0];
 let WX = 0, WZ = 0;                       // the breeze on this hole, m/s
-// ball: 0-2 position, 3-5 velocity, 6 state (0 at rest, 1 in the air, 2 rolling), 7 lift, 8 time since struck
+// ball: 0-2 position, 3-5 velocity, 6 state (0 at rest, 1 in the air, 2 rolling), 7 lift, 8 time since struck, 9 backspin
 const B = new Float64Array(10), SB = new Float64Array(10);
 let bounceV = 0;                          // how hard the last bounce was (for its sound)
 // moves ball S on by dt. Returns 0, or what happened: 1 a bounce, 2 into the water, 3 into the cup, 4 came to rest
@@ -36,12 +39,13 @@ function ballStep(S, dt) {
     if (vn >= 0) return 0;
     // straight into the cup on the fly
     if (pd < 0.06 && hypot(S[3], S[5]) < 5) { S[6] = 0; return 3; }
-    const lie = surfAt(S[0], S[2]), e = L_E[lie];
-    // backspin bites on the green
-    const ft = L_F[lie] - (lie === 3 || lie === 2 ? min(S[7] / 0.0032, 1.3) * 0.3 : 0);
+    const lie = surfAt(S[0], S[2]), gr = lie === 3 || lie === 2, e = L_E[lie] * (gr ? 0.8 : 1);
+    // backspin: on a green it checks the ball hard, on the fairway a little, anywhere else hardly at all
+    const ft = L_F[lie] * (1 - S[9] * (gr ? 0.9 : lie === 1 ? 0.4 : 0.25));
     S[3] = (S[3] - vn * nx) * ft - e * vn * nx; S[4] = (S[4] - vn / nl) * ft - e * vn / nl; S[5] = (S[5] - vn * nz) * ft - e * vn * nz;
-    S[7] *= 0.35; bounceV = -vn;
-    if (-e * vn < 0.9) { S[6] = 2; S[4] = 0; }
+    S[7] *= 0.35; S[9] *= 0.6; bounceV = -vn;
+    // (what spin is left as it settles to a roll takes a last bite out of it)
+    if (-e * vn < 0.9) { S[6] = 2; S[4] = 0; if (gr) { S[3] *= 1 - 0.5 * S[9]; S[5] *= 1 - 0.5 * S[9]; } S[9] = 0; }
     return 1;
   }
   if (S[6] === 2) {
@@ -60,9 +64,9 @@ function ballStep(S, dt) {
   return 0;
 }
 // The swing bar measures distance, not effort: half way along it is half the club's carry (over flat ground in
-// still air), and for the putter half of 60 feet on a flat green. PCURVE[club][k] is the share of the club's full
+// still air), and for a putter half of its length of stroke on a flat green. PCURVE[club][k] is the share of the club's full
 // speed that carries k twentieths of its full carry; the putter's speed goes with the square root of the distance.
-const PUTT_FT = 60, PUTT_V = sqrt(2 * L_D[3] * PUTT_FT * 0.3048), PCURVE = [];
+const PCURVE = [];
 function flatCarry(c, f) {
   const C = CLUBS[c], la = C[1] * PI / 180; let x = 0, y = 0.012, vx = cos(la) * C[2] * f, vy = sin(la) * C[2] * f, L = C[3];
   for (let i = 0; i < 3000 && y >= 0; i++) { const sp = hypot(vx, vy), kl = L * sp, ax = -KD * sp * vx - kl * vy, ay = -GRAV - KD * sp * vy + kl * vx; L *= 1 - 0.04 / 120; vx += ax / 120; vy += ay / 120; x += vx / 120; y += vy / 120; }
@@ -75,11 +79,14 @@ for (let c = 0; c < PUTTER; c++) {
 }
 const speedOf = (c, p) => { const t = clamp(p, 0, 1) * 20, i = min(t | 0, 19); return mix(PCURVE[c][i], PCURVE[c][i + 1], t - i); };
 // sets ball S off from (x, y, z) with club c at `power` (0..1 along the bar) along `yaw`
-function launch(S, x, y, z, c, power, yaw, lie) {
-  S[0] = x; S[1] = y; S[2] = z; S[8] = 0;
-  if (c === PUTTER) { const v = PUTT_V * sqrt(power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
+function launch(S, x, y, z, c, power, yaw, lie, pure = 1) {
+  S[0] = x; S[1] = y; S[2] = z; S[8] = 0; S[9] = 0;
+  if (isPutt(c)) { const v = sqrt(2 * L_D[3] * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
+  // Backspin comes from a clean strike off a good lie: full off the tee, fairway and fringe, less out of sand,
+  // little out of rough, and less again when the strike was off the sweet spot (pure < 1) or only a short swing
+  S[9] = CLUBS[c][5] * (lie === 0 || lie === 6 ? 0.45 : lie === 4 || lie === 5 ? 0.65 : 1) * pure * (0.6 + 0.4 * power);
   // from sand and marsh the wedges lose least
-  const C = CLUBS[c], lp = c >= PUTTER - 2 ? mix(L_P[lie], 1, 0.6) : L_P[lie], v = C[2] * speedOf(c, power) * lp, la = (C[1] + (lie === 4 ? 4 : 0)) * PI / 180;
+  const C = CLUBS[c], lp = c >= 8 && c < CHIP ? mix(L_P[lie], 1, 0.6) : L_P[lie], v = C[2] * speedOf(c, power) * lp, la = (C[1] + (lie === 4 ? 4 : 0)) * PI / 180;
   S[3] = sin(yaw) * cos(la) * v; S[4] = sin(la) * v; S[5] = -cos(yaw) * cos(la) * v; S[6] = 1; S[7] = C[3] * (lie === 0 || lie > 3 ? 0.6 : 1); S[1] += 0.012;
 }
 // plays a shot through without drawing it; leaves the ball's resting place in SB and returns how far it went
@@ -114,8 +121,8 @@ const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'fli
 function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
 // the pose behind the ball for bearing `yaw`: writes x, y, z into GL[6..8]
 function addressPose(yaw) {
-  const D = club === PUTTER ? 3.0 : 2.6, x = B[0] - sin(yaw) * D, z = B[2] + cos(yaw) * D;
-  GL[6] = x; GL[7] = max(gh(x, z) + 1.15, B[1] + (club === PUTTER ? 1.5 : 1.6)); GL[8] = z;
+  const D = isPutt(club) ? 3.0 : 2.6, x = B[0] - sin(yaw) * D, z = B[2] + cos(yaw) * D;
+  GL[6] = x; GL[7] = max(gh(x, z) + 1.15, B[1] + (isPutt(club) ? 1.5 : 1.6)); GL[8] = z;
 }
 function glideTo(x, y, z, yaw, pit, dur) {
   GL[0] = F[CX]; GL[1] = F[CY]; GL[2] = F[CZ]; GL[3] = F[YAW]; GL[4] = F[PIT];
@@ -123,8 +130,10 @@ function glideTo(x, y, z, yaw, pit, dur) {
 }
 // the club for the shot at hand: the putter on the green, else the shortest club that reaches the target
 function pickClub() {
-  if (lieNow === 3 || (lieNow === 2 && pinD < 14)) return PUTTER;
-  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD) c = i;
+  // on the green: the shortest length of putter that leaves room to spare
+  if (lieNow === 3 || (lieNow === 2 && pinD < 14)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6) c = i; return c; }
+  // elsewhere: the shortest club that reaches, so the swing wanted is most of the bar (the chip only off short grass)
+  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD && (i !== CHIP || lieNow === 1 || lieNow === 2)) c = i;
   return c;
 }
 // the swing that would stop the ball at the target's distance. The player is not shown it: it is how the caddie
@@ -132,13 +141,13 @@ function pickClub() {
 function setRef() {
   const yaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
   // a putt is paced to roll a little past the hole, as if the cup were not there: one that dies at the lip turns away
-  const need = club === PUTTER ? tgtD + 0.45 : tgtD; noCup = club === PUTTER;
+  const need = isPutt(club) ? tgtD + 0.45 : tgtD; noCup = isPutt(club);
   let lo = 0.04, hi = 1;
   if (simShot(club, 1, yaw) < need) lo = 1;
   else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw) < need) lo = m; else hi = m; }
   noCup = false; pRef = lo; arcDirty = true;
 }
-function setClub(c) { if (swPh) return; club = clamp(c, 0, PUTTER); setRef(); hudText(); }
+function setClub(c) { if (swPh) return; club = clamp(c, 0, CLUBS.length - 1); setRef(); hudText(); }
 // Sizes up the shot: the pin if it is in reach. If not, the spot a good drive would reach along the line of play,
 // brought back until the ball would come to rest there on dry land. Then the club and the swing for it.
 function caddie() {
@@ -159,7 +168,7 @@ function toBall(dur = 0.9) {
   caddie();
   aimYaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
   addressPose(aimYaw);
-  glideTo(GL[6], GL[7], GL[8], aimYaw, club === PUTTER ? -0.3 : -0.1, dur);
+  glideTo(GL[6], GL[7], GL[8], aimYaw, isPutt(club) ? -0.3 : -0.1, dur);
   fly = true; onG = false; setMode(1); swingCancel(); hudText();
 }
 // start the hole again from its tee
@@ -191,7 +200,9 @@ const golfBusy = () => gMode === 2;
 // it turns at the top, a full swing; half way up is half the club's carry). Then it runs back down: tap a third time as it crosses the line it started
 // from. On the line the shot flies straight. Early, and the face is still open: the ball slides right. Late, and it
 // has closed: the ball turns left. Not at all, and it is a weak pull.
-const SW_UP = 0.95, SW_DN = 1.15, SW_OVER = -0.14, SWEET = 0.025;
+// (the marker takes a little over two seconds to the top, so a half swing or a short putt can be picked out, and
+// about one to come back down)
+const SW_UP = 0.46, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
 let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 going up, 2 coming down; where the marker is; the power set
 const barX = (u) => 14 + u * 86 + '%';
 const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];
@@ -212,15 +223,15 @@ function strike(p, e) {
   // inside the sweet spot nothing is lost. Outside it the ball starts off line, more so with a long club and from
   // a poor lie, and loses some of its length
   const off = clamp(abs(e) <= SWEET ? 0 : e - sign(e) * SWEET, -0.14, 0.3);
-  const k = club === PUTTER ? 0.2 : (0.75 + 0.5 * (1 - club / PUTTER)) * (1 + L_S[lieNow] * 22);
+  const k = isPutt(club) ? 0.2 : (0.75 + 0.5 * (1 - min(club, CHIP) / CHIP)) * (1 + L_S[lieNow] * 22);
   const g1 = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, g2 = (Math.random() + Math.random() - 1) * 0.012;
   p = max(p * (1 - abs(off) * 0.9) * (1 + g2), 0.03);
   FROM[0] = B[0]; FROM[1] = B[1]; FROM[2] = B[2];
-  launch(B, B[0], B[1], B[2], club, p, aimYaw + off * k + g1 * L_S[lieNow] * 0.25, lieNow);
+  launch(B, B[0], B[1], B[2], club, p, aimYaw + off * k + g1 * L_S[lieNow] * 0.25, lieNow, 1 - min(abs(off) * 5, 0.6));
   strokes++; landed = false; penalty = false;
   SHD[0] = sin(aimYaw); SHD[1] = -cos(aimYaw);
-  chase = club !== PUTTER && p * CLUBS[club][2] > 26; shotT = 0; restT = 0; trN = 0; trT = 0; fade = 1;
-  sfx(club === PUTTER ? 2 : 1, p * (club === PUTTER ? 0.6 : 1));
+  chase = !isPutt(club) && p * CLUBS[club][4] > 55; shotT = 0; restT = 0; trN = 0; trT = 0; fade = 1;
+  sfx(isPutt(club) ? 2 : 1, isPutt(club) ? p * 0.6 : p * min(1, 0.35 + CLUBS[club][4] / 200));
   note(off === 0 ? 'Pure strike' : off > 0 ? (off > 0.08 ? 'Early · sliced right' : 'A touch early · drifting right') : off < -0.08 ? 'Late · pulled left' : 'A touch late · drifting left');
   setMode(2); hudText();
 }
@@ -333,7 +344,7 @@ function golfTick(dt) {
   // how a putt breaks are left to you
   if (gMode === 1 && (arcDirty || abs(aimYaw - arcYaw) > 0.0015)) {
     arcDirty = false; arcYaw = aimYaw; arcN = 0;
-    const put = club === PUTTER, L = put ? min(pinD * 1.15 + 0.5, 14) : 34, st = put ? 0.25 : 0.5;
+    const put = isPutt(club), L = put ? min(pinD * 1.15 + 0.5, 14) : 34, st = put ? 0.25 : 0.5;
     for (let d = st; d < L && arcN < 400; d += st) { const x = B[0] + sin(aimYaw) * d, z = B[2] - cos(aimYaw) * d; ARC[arcN * 3] = x; ARC[arcN * 3 + 1] = max(gh(x, z), SEA) + (put ? 0.035 : 0.07); ARC[arcN * 3 + 2] = z; arcN++; }
   }
   if ((hudT -= dt) < 0) { hudT = 0.1; hudLive(); }
@@ -342,9 +353,9 @@ function golfTick(dt) {
 function hudText() {
   hEl.k.textContent = holed ? strokes + (strokes === 1 ? ' stroke' : ' strokes') : gMode === 2 ? 'Stroke ' + strokes : 'Stroke ' + (strokes + 1);
   // the club and how far a full swing carries it; how far the pin is, how much higher or lower, and the lie
-  hEl.cn.textContent = CLUBS[club][0] + ' · ' + (club === PUTTER ? PUTT_FT + ' ft' : CLUBS[club][4] + ' yd');
+  hEl.cn.textContent = CLUBS[club][0] + ' · ' + CLUBS[club][4] + (isPutt(club) ? ' ft' : ' yd');
   const dh = round((gh(PIN[0], PIN[1]) - B[1] + BR) / 0.3048);
-  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && club !== PUTTER ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (strokes === 0 && lieNow === 1 ? 'Tee' : LIES[lieNow]);
+  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && !isPutt(club) ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (strokes === 0 && lieNow === 1 ? 'Tee' : LIES[lieNow]);
   if (!swPh) hEl.pf.style.transform = 'scaleX(0)';
 }
 // where the pin and the ball are on screen, and which way the wind blows as seen from here
@@ -389,7 +400,7 @@ function golfUniforms(m) {
   if (!started) return;
   if (gMode === 1 && glT >= 1 && arcN > 1) {
     // the aiming line, dashed, fading out at its far end
-    const put = club === PUTTER, W = put ? 0.0011 : 0.0015; let len = 0;
+    const put = isPutt(club), W = put ? 0.0011 : 0.0015; let len = 0;
     for (let i = 0; i < arcN - 1; i++) {
       const a = i * 3, l = hypot(ARC[a + 3] - ARC[a], ARC[a + 4] - ARC[a + 1], ARC[a + 5] - ARC[a + 2]), al = (put ? 0.75 : 0.7) * min(1, (i + 1) / 3) * (put ? 1 : min(1, (arcN - 1 - i) / 14));
       seg(ARC[a], ARC[a + 1], ARC[a + 2], ARC[a + 3], ARC[a + 4], ARC[a + 5], W, 1.6, al, al, len / (put ? 0.5 : 1.6), (len + l) / (put ? 0.5 : 1.6)); len += l;
