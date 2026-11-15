@@ -1,6 +1,8 @@
 // ============================================================================
 // start: the hole the round had reached (the first, on a first visit), then the menu
 // ============================================================================
+await say('Drawing the yardage book…', 0.12, 900);
+bookBuild();
 {
   let h0 = 0; try { h0 = JSON.parse(localStorage.majesticgolfRound).h | 0; } catch {}
   if (QS.has('hole')) h0 = (+QS.get('hole') | 0) - 1;                       // ?hole=1..9 opens on that hole

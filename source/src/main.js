@@ -605,12 +605,16 @@ const key = (e, v) => {
       else if (e.code === 'KeyF') toggleFly();
       else if (e.code === 'KeyG' || e.code === 'Enter') { if (gMode === 0) toBall(1.2); else if (gMode === 3 && e.code === 'Enter') nextHole(); }
       else if (e.code === 'KeyR') { if (!golfBusy()) golfReset(); }
+      else if (e.code === 'KeyB') bookOpenAt();
       else if (e.code >= 'Digit1' && e.code <= 'Digit6' && !golfBusy()) { golfRoam(); view = e.code.charCodeAt(5) - 49; goPose(view); note(POSEN[view]); }
     }
   }
 };
-// behind the menu only the stats and mute keys work
-addEventListener('keydown', (e) => { if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
+// with the yardage book open, keys turn its pages or close it; behind the menu only the stats and mute keys work
+addEventListener('keydown', (e) => {
+  if (bookOpen) { if (e.code === 'KeyB' || e.code === 'Escape') bookClose(); else if (e.code >= 'Digit1' && e.code <= 'Digit9') bookShow(e.code.charCodeAt(5) - 49); else if (e.code === 'Digit0' || e.code === 'KeyC') bookShow(-1); e.preventDefault(); return; }
+  if (menu && e.code !== 'KeyH' && e.code !== 'KeyM' && e.code !== 'KeyB') return; sound(); key(e, 1);
+});
 addEventListener('keyup', (e) => key(e, 0));
 const release = () => { kf = kb = kl = kr = ku = kd = ks = kj = 0; mvOn = lkOn = false; mjx = mjy = 0; swingCancel(); stickUI(); };
 const capture = () => { sound(); const p = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
@@ -682,6 +686,7 @@ bGo.onclick = () => go(1); $('o').onclick = () => ui(true);
 $('bw').onclick = () => { go(0); if (gMode) walkOff(); else note('Wander where you like · G takes you to the ball'); };
 $('bv').onclick = () => { go(0); nextPose(); };
 $('br').onclick = () => { go(0); golfReset(); };
+$('bb').onclick = () => bookOpenAt(); $('tm').onclick = () => bookOpenAt();
 // the card: on to the next hole, or put the card away and stay (G, or To ball, brings it back)
 $('sa').onclick = () => { sound(); if (!mob) capture(); nextHole(); };
 $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
@@ -689,4 +694,4 @@ $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
 $('hp').querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(i, 1); }; });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => reload(2 - i); });
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) body.classList.add('p'); else { body.classList.remove('p'); if (!mob && !EMBED && gMode !== 3) ui(true); } });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) body.classList.add('p'); else { body.classList.remove('p'); if (!mob && !EMBED && gMode !== 3 && !bookOpen) ui(true); } });

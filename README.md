@@ -3,7 +3,7 @@
 **Nine holes on a barrier island, from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
 The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 126 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 137 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -58,19 +58,34 @@ Par 33, 2,468 yards. The round takes a day, and there is no night in it: the sun
 
 ## Playing the hole
 
-You stand behind the ball. **Where you look is where you aim.** A dashed arc shows where a well-struck shot would fly, with a ring where it should land; the breeze is already in it.
+You stand behind the ball. **Where you look is where you aim**: a dashed line on the ground shows the way the shot will start, and nothing more.
+
+Judging the shot is yours. The display tells you what a caddie would: how far the pin is, how much higher or lower it stands, what the ball is lying on, how the wind blows, and how far each club carries over flat ground in still air. Allowing for the wind, the slope and the lie, and choosing where on the bar to stop, is the game.
 
 **Three taps make a swing**, as in the classic golf games:
 
 1. **Tap** and the marker runs up the bar: the backswing.
-2. **Tap again** to set the power where the marker stands. The notch above the bar is the power that would reach the pin. Left alone, the marker turns at the top for a full swing.
+2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. For the putter the far end is 60 feet on a flat green. Left alone, the marker turns at the top for a full swing.
 3. The marker runs back down. **Tap once more as it crosses the line** it started from. On the line, in the pale band, the shot flies straight. Early and it slides right; late and it turns left; the further off, the more it bends and the less it carries, most of all with the long clubs and from a poor lie. No third tap at all is a weak pull.
 
 A line of text tells you how you struck it. Once the swing has begun the aim is fixed.
 
 ![The swing bar on the downswing](screenshots/swing.jpg)
 
-After the shot the camera follows the ball down and then walks you to it. The right club is picked for you; change it if you like. On a long hole the first aim is a spot on the fairway a good drive would reach, short of any water. On the green you get the putter and a line to the hole: the line shows your aim, not the break, so reading the slope is up to you.
+After the shot the camera follows the ball down and then walks you to it. A club is suggested; change it if you like. On a long hole the first aim is a spot on the fairway a good drive would reach, short of any water. On the green you get the putter: the line shows your aim, not the break, so reading the slope is up to you.
+
+## The yardage book
+
+`B`, or **Map** in the menu and on a touch screen, opens a map of the hole, drawn the way a yardage book shows it: the hole runs up the page, with what lies to your right on the right.
+
+- **Numbers are yards from your ball** on the hole you are playing (from the tee on any other).
+- **Rings** every 50 yards; **water** on the line of play as *reach · carry*; **bunkers** by how far along the hole they are; the **green** as *front · middle · back*; the wind as it blows across the page.
+- **The green** has a drawing of its own: paler where it stands higher, a line for every 4 inches of height, arrows that point the way a ball would run, its depth and width, and where the pin is cut.
+- **Course** shows all nine holes side by side; every hole has its page from the start, whether you have played it or not.
+
+![A page of the yardage book](screenshots/book.jpg)
+
+![The whole course](screenshots/course.jpg)
 
 A ball in the water costs one stroke and is played again from where you hit it. There is no stroke limit and nothing to lose.
 
@@ -85,6 +100,7 @@ When the ball drops, a card shows the hole and the round so far. **Next hole** w
 | Aim / look around | Move the mouse (drag, where the mouse can't be captured) |
 | Swing | `Space` three times: start, power, strike (a mouse click does the same) |
 | Change club | `Q` longer, `E` shorter |
+| Yardage book | `B` (then `1` to `9` for a hole, `C` for the course, `B` or `Esc` to close) |
 | Walk away from the ball | `W` `A` `S` `D` or the arrow keys; `Shift` runs, `Space` jumps |
 | Back to the ball (or to the card, once you have holed out) | `G` |
 | Fly / walk | `F` switches between walking and a free-flying camera (`Q` / `E` down and up) |
@@ -97,7 +113,7 @@ When the ball drops, a card shows the hole and the round so far. **Next hole** w
 
 You can leave the ball whenever you like and wander: over the dunes to the beach, into the surf up to your waist, along the marsh. **Just wander** in the menu skips the golf altogether.
 
-**On a touchscreen:** drag to aim, then tap the round **Swing** button three times: start, power, strike. **Club** steps through the bag. **Walk** lets you wander (left thumb moves, right thumb looks) and **To ball** brings you back. A phone held upright shows the page on its side, so turn it to landscape. Phones start on Low or Medium detail.
+**On a touchscreen:** drag to aim, then tap the round **Swing** button three times: start, power, strike. **Club** steps through the bag and **Map** opens the yardage book. **Walk** lets you wander (left thumb moves, right thumb looks) and **To ball** brings you back. A phone held upright shows the page on its side, so turn it to landscape. Phones start on Low or Medium detail.
 
 ## Detail levels
 
@@ -117,7 +133,8 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 - **Water.** One sheet for the whole sea. Where the water stands and how deep it is are worked out per pixel from the ground height, which is how the waves run up the beach and the foam follows the shoaling bottom.
 - **Plants.** Each tree is first described as tubes and flat foliage cards, then baked at three levels of detail. Fronds, leaves and seed heads are not textures: the shape on each card is computed in the pixel shader.
 - **Light.** Where the sun stands follows from the hole's place in the round; the lower it is, the warmer the light, the sky and the haze. Shadows of the whole island are baked into one shadow map when a hole is grown, which is why the sun holds still while you play it. Sky, clouds, haze, sand and bark are all formulas.
-- **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill. The aiming arc and the mark on the power bar come from playing the shot through ahead of time.
+- **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill. Each club's place on the swing bar is worked out from its flight over flat ground, so that the bar reads in distance.
+- **The yardage book.** As the page loads, the lie of the land of all nine holes is worked out on a coarse grid; a page is drawn from that and from the same shapes that make the fairways, greens and bunkers.
 - **Drawing.** WebGPU directly. No game engine or 3D library is used. A frame at High detail is 50 to 200 draw calls and up to about 1.7 million triangles, depending on the hole.
 - **Sound** is synthesized live with the Web Audio API.
 
@@ -125,7 +142,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third); the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors.
 
 What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
@@ -149,6 +166,7 @@ Address switches: `?hole=1` to `?hole=9` opens on that hole, `?lv=0` to `?lv=2` 
 | [`source/src/terrain.js`](source/src/terrain.js) | How a hole's numbers become land: shores, dunes, marsh, creeks, tee, fairway, green and bunkers |
 | [`source/src/flora.js`](source/src/flora.js) | How each tree and grass is grown, and where everything stands |
 | [`source/src/golf.js`](source/src/golf.js) | The ball, the clubs, the swing, the shot camera and the score |
+| [`source/src/book.js`](source/src/book.js) | The yardage book: hole maps, distances and greens |
 | [`source/src/shaders.js`](source/src/shaders.js) | The look: light, sky, clouds, sea, sand, turf, foliage (WGSL shader code) |
 | [`source/src/birds.js`](source/src/birds.js) | Gulls and pelicans |
 | [`source/src/main.js`](source/src/main.js) | The renderer, the camera, walking and flying, the controls and the menu |

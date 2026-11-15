@@ -83,7 +83,9 @@ const surfAt = (x, z) => {
   const i = fidx(x, z); return SANDF[i] > 0.5 ? 5 : MARF[i] > 0.5 ? 6 : 0;
 };
 
-function genTerrain() {
+// With `coarse`, only the lie of the land is worked out, on a coarse grid of its own: that is what the yardage book
+// draws its maps from, for holes that have not been built.
+function genTerrain(coarse) {
   rseed(1);
   const S = HO.shore, smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
   // the ocean shoreline (with any coves the sea has cut into it) and the river shoreline
@@ -116,11 +118,21 @@ function genTerrain() {
     Z.h = mix(bh, mix(marsh, up, im), io) + dune * sstep(-5, 30, dR);
     return Z;
   };
-  const eachPt = (f) => { for (let j = 0, o = 0; j < GN; j++) for (let k = 0; k < GN; k++, o++) f(k * GS - HW, j * GS - HW, o); };
   // --- sandy waste: low hummocks. Mounds are extra dunes, hollows are scooped out of the sand
   const waste = (x, z) => { let w = 0; for (const a of HO.waste) w = max(w, sstep(-3, 2, a[4] + 10 * (fbm2(x * 0.06, z * 0.06, 2, 15) - 0.5) - sdSeg(x, z, a[0], a[1], a[2], a[3]))); return w * sstep(1.0, 1.3, lagQ(x, z)); };
   const mound = (x, z) => { let w = 0; for (const m of HO.mounds) w = max(w, sstep(m[2] * 1.15, m[2] * 0.3, hypot(x - m[0], z - m[1]))); return w; };
   const gFront = greenH(GRN[0], GRN[1]) - 0.25;
+  // --- tidal creeks wind down to the river
+  const creeks = [];
+  for (const c of HO.creeks) {
+    const P = [], n = Math.ceil(c[3] / 3); let x = c[0], z = c[1];
+    for (let i = 0; i <= n; i++) { P.push([x, z, mix(c[4], c[5], i / n)]); const a = c[2] + (0.95 * sin(i * 0.23 + c[6]) + 0.45 * sin(i * 0.091 + c[6] * 2)) * c[7]; x += cos(a) * 3; z += sin(a) * 3; }
+    creeks.push(P);
+  }
+  // Fills the height grid HG (N x N points, gs metres apart) with the hole's ground. The game's own grid is fine;
+  // the yardage book fills a coarse one for each hole
+  const fill = (HG, N, gs) => {
+  const eachPt = (f) => { for (let j = 0, o = 0; j < N; j++) for (let k = 0; k < N; k++, o++) f(k * gs - HW, j * gs - HW, o); };
   eachPt((x, z, o) => {
     const zo = zone(x, z); let h = zo.h;
     const w = waste(x, z); if (w > 0) h += w * 0.9 * (fbm2(x * 0.09, z * 0.09, 3, 16) - 0.42);
@@ -129,32 +141,25 @@ function genTerrain() {
     for (const c of HO.ham) { const d = hypot(x - c[0], z - c[1]) + 6 * (fbm2(x * 0.07, z * 0.07, 2, 18) - 0.5); if (d < c[2] + 12) h = max(h, mix(h, 1.5 + 0.5 * fbm2(x * 0.1, z * 0.1, 2, 19), sstep(c[2] + 9, c[2] - 3, d))); }
     // the fairway: the ground smoothed to the roll of the upland, climbing gently to the green
     const f = sdFair(x, z); if (f > -8) h = mix(h, mix(max(zo.up, 1.5), gFront, sstep(46, 6, -sdGreen(x, z))), 0.8 * sstep(-8, 3, f));
-    HGT[o] = h;
+    HG[o] = h;
   });
 
-  // --- tidal creeks wind down to the river
-  const creeks = [];
-  for (const c of HO.creeks) {
-    const P = [], n = Math.ceil(c[3] / 3); let x = c[0], z = c[1];
-    for (let i = 0; i <= n; i++) { P.push([x, z, mix(c[4], c[5], i / n)]); const a = c[2] + (0.95 * sin(i * 0.23 + c[6]) + 0.45 * sin(i * 0.091 + c[6] * 2)) * c[7]; x += cos(a) * 3; z += sin(a) * 3; }
-    creeks.push(P);
-  }
   for (const P of creeks) for (let i = 0; i < P.length - 1; i++) {
     const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], BAND = 12;
-    const k0 = max(0, floor((min(ax, bx) - BAND + HW) / GS)), k1 = min(GN - 1, floor((max(ax, bx) + BAND + HW) / GS) + 1);
-    const j0 = max(0, floor((min(az, bz) - BAND + HW) / GS)), j1 = min(GN - 1, floor((max(az, bz) + BAND + HW) / GS) + 1);
+    const k0 = max(0, floor((min(ax, bx) - BAND + HW) / gs)), k1 = min(N - 1, floor((max(ax, bx) + BAND + HW) / gs) + 1);
+    const j0 = max(0, floor((min(az, bz) - BAND + HW) / gs)), j1 = min(N - 1, floor((max(az, bz) + BAND + HW) / gs) + 1);
     for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
-      const x = k * GS - HW, z = j * GS - HW, o = k + GN * j, dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      const x = k * gs - HW, z = j * gs - HW, o = k + N * j, dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
       const d = hypot(x - ax - dx * t, z - az - dz * t), w = mix(P[i][2], P[i + 1][2], t);
       // a channel with soft mud banks; through higher ground it cuts a gully
-      HGT[o] = min(HGT[o], mix(HGT[o], -0.95, sstep(w + 2.2 + min(max(HGT[o], 0), 4) * 2.2, w * 0.45, d)));
+      HG[o] = min(HG[o], mix(HG[o], -0.95, sstep(w + 2.2 + min(max(HG[o], 0), 4) * 2.2, w * 0.45, d)));
     }
   }
 
   // --- the lagoons, the tee, the green and its bunkers
   const tH = TEE[2], tR = 9 + max(tH - 2.4, 0) * 4.4;
   eachPt((x, z, o) => {
-    let h = HGT[o];
+    let h = HG[o];
     if (HO.lag.length) { const q = lagQ(x, z) + 0.3 * (fbm2(x * 0.05, z * 0.05, 2, 17) - 0.5); if (q < 1.6) h = mix(h, min(h, q < 1 ? -1.7 * pow(1 - q * q, 0.7) - 0.06 : (q - 1) * 1.3 - 0.06), sstep(1.6, 0.95, q)); }
     // the tee: the flattened top of a dune
     const dt = hypot(x - TEE[0], z - TEE[1]);
@@ -164,8 +169,21 @@ function genTerrain() {
     const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - 0.85 * sstep(-0.4, 2.8, b);
     // beyond the island the sea bed falls away, so the edge of the world lies in deep water
     const e = max(abs(x), abs(z)) - 220; if (e > 0) h = min(h, mix(h, -7, sstep(0, 16, e)));
-    HGT[o] = h;
+    HG[o] = h;
   });
+  };
+  // natural cover at (x, z) where the ground stands h high, into NAT: sand, marsh, how open to the sea
+  const NAT = new Float32Array(3);
+  const nat = (x, z, h) => {
+    const zo = zone(x, z), wa = max(waste(x, z), mound(x, z)), ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
+    const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
+    const sd = max(1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
+    // (the river is sheltered near its bank and open water further out)
+    NAT[0] = sd * (1 - mar); NAT[1] = mar; NAT[2] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
+    return zo;
+  };
+  if (coarse) { const N = 193, gs = 2.5, MH = new Float32Array(N * N); fill(MH, N, gs); return { MH, N, gs, zone, nat, NAT, zs, zn, creeks }; }
+  fill(HGT, GN, GS);
 
   // --- distance to the water's edge (two chamfer passes over the grid)
   for (let o = 0; o < GN * GN; o++) WDS[o] = HGT[o] < SEA + 0.02 ? 0 : 1e9;
@@ -177,12 +195,8 @@ function genTerrain() {
 
   // --- field maps: natural sand (beach, dunes, waste, mounds), marsh, and how open the water is to the sea
   for (let j = 0, o = 0; j < FM; j++) for (let k = 0; k < FM; k++, o++) {
-    const x = (k + 0.5) / FM * 2 * HW - HW, z = (j + 0.5) / FM * 2 * HW - HW, zo = zone(x, z), h = gh(x, z), wa = max(waste(x, z), mound(x, z));
-    const ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
-    const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
-    const s = max(1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
-    // (the river is sheltered near its bank and open water further out)
-    SANDF[o] = s * (1 - mar); MARF[o] = mar; EXPF[o] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
+    const x = (k + 0.5) / FM * 2 * HW - HW, z = (j + 0.5) / FM * 2 * HW - HW;
+    nat(x, z, gh(x, z)); SANDF[o] = NAT[0]; MARF[o] = NAT[1]; EXPF[o] = NAT[2];
   }
 
   // --- course map (half floats): ground height, and the distances that draw the green, the mown turf and the bunkers
