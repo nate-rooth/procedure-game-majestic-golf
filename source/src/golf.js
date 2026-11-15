@@ -1,0 +1,312 @@
+// ============================================================================
+// golf: the ball, the clubs, the swing, the camera that watches a shot, and the score
+// ============================================================================
+// The game is kept light on purpose. You stand behind the ball; where you look is where you aim; hold Space and let
+// go to swing. A mark on the power bar shows the swing that would reach the pin. Then walk, or fly, wherever you like.
+const BR = 0.02135, YD = 1.09361, GRAV = 9.81, KD = 0.0062;
+// clubs: name, launch angle (degrees), ball speed of a full swing (m/s), lift (backspin), carry of a full swing (yards)
+const CLUBS = [['Driver', 11, 82, 0.0040, 240], ['3 Wood', 12.5, 75, 0.0040, 222], ['4 Iron', 14.5, 63, 0.0045, 192], ['5 Iron', 15.5, 60.5, 0.0041, 180], ['6 Iron', 17, 58, 0.0037, 170],
+  ['7 Iron', 18.5, 55.5, 0.0031, 157], ['8 Iron', 21, 52.5, 0.0025, 145], ['9 Iron', 24, 49, 0.0017, 131], ['Pitching Wedge', 27, 45.5, 0.0007, 117], ['Sand Wedge', 32, 36.5, 0.0003, 90], ['Putter', 0, 0, 0, 0]];
+const PUTTER = CLUBS.length - 1;
+// by lie (see LIES): bounce, speed kept along the ground at a bounce, how fast a rolling ball slows (m/s2),
+// share of the swing that reaches the ball, and how far a shot can stray (radians)
+const L_E = [0.22, 0.38, 0.36, 0.32, 0.05, 0.07, 0.08, 0], L_F = [0.5, 0.7, 0.66, 0.62, 0.2, 0.25, 0.25, 0], L_D = [3.6, 1.45, 1.1, 0.62, 6.5, 5.5, 7.5, 9];
+const L_P = [0.88, 1, 1, 1, 0.8, 0.82, 0.62, 1], L_S = [0.022, 0.009, 0.009, 0.004, 0.03, 0.026, 0.045, 0];
+const WSPD = 2.7;                         // the breeze, m/s (about 6 mph)
+const WX = T.wind[0] * WSPD, WZ = T.wind[1] * WSPD;
+// ball: 0-2 position, 3-5 velocity, 6 state (0 at rest, 1 in the air, 2 rolling), 7 lift, 8 time since struck
+const B = new Float64Array(10), SB = new Float64Array(10);
+let bounceV = 0;                          // how hard the last bounce was (for its sound)
+// moves ball S on by dt. Returns 0, or what happened: 1 a bounce, 2 into the water, 3 into the cup, 4 came to rest
+function ballStep(S, dt) {
+  S[8] += dt;
+  const pd = hypot(S[0] - PIN[0], S[2] - PIN[1]);
+  if (S[6] === 1) {
+    const rx = S[3] - WX, ry = S[4], rz = S[5] - WZ, sp = sqrt(rx * rx + ry * ry + rz * rz), hs = sqrt(rx * rx + rz * rz);
+    let ax = -KD * sp * rx, ay = -GRAV - KD * sp * ry, az = -KD * sp * rz;
+    // backspin lifts the ball at right angles to its flight
+    if (hs > 0.5) { const kl = S[7] * sp; ax -= kl * rx * ry / hs; ay += kl * hs; az -= kl * rz * ry / hs; }
+    S[7] *= 1 - 0.04 * dt;
+    S[3] += ax * dt; S[4] += ay * dt; S[5] += az * dt; S[0] += S[3] * dt; S[1] += S[4] * dt; S[2] += S[5] * dt;
+    const g = gh(S[0], S[2]);
+    if (S[1] > g + BR) return 0;
+    if (g < SEA - 0.03) { S[6] = 0; return 2; }
+    let nx = (gh(S[0] - 0.3, S[2]) - gh(S[0] + 0.3, S[2])) / 0.6, nz = (gh(S[0], S[2] - 0.3) - gh(S[0], S[2] + 0.3)) / 0.6; const nl = sqrt(nx * nx + 1 + nz * nz); nx /= nl; nz /= nl;
+    const vn = S[3] * nx + S[4] / nl + S[5] * nz;
+    S[1] = g + BR;
+    if (vn >= 0) return 0;
+    // straight into the cup on the fly
+    if (pd < 0.06 && hypot(S[3], S[5]) < 5) { S[6] = 0; return 3; }
+    const lie = surfAt(S[0], S[2]), e = L_E[lie];
+    // backspin bites on the green
+    const ft = L_F[lie] - (lie === 3 || lie === 2 ? min(S[7] / 0.0032, 1.3) * 0.3 : 0);
+    S[3] = (S[3] - vn * nx) * ft - e * vn * nx; S[4] = (S[4] - vn / nl) * ft - e * vn / nl; S[5] = (S[5] - vn * nz) * ft - e * vn * nz;
+    S[7] *= 0.35; bounceV = -vn;
+    if (-e * vn < 0.9) { S[6] = 2; S[4] = 0; }
+    return 1;
+  }
+  if (S[6] === 2) {
+    const g = gh(S[0], S[2]);
+    if (g < SEA - 0.03) { S[6] = 0; return 2; }
+    const dx = (gh(S[0] + 0.3, S[2]) - gh(S[0] - 0.3, S[2])) / 0.6, dz = (gh(S[0], S[2] + 0.3) - gh(S[0], S[2] - 0.3)) / 0.6;
+    const dec = L_D[surfAt(S[0], S[2])], sp = sqrt(S[3] * S[3] + S[5] * S[5]);
+    // the slope pulls it downhill; the grass slows it
+    let ax = -7 * dx, az = -7 * dz;
+    if (sp < dec * dt * 2 && sqrt(ax * ax + az * az) < dec || S[8] > 45) { S[3] = S[4] = S[5] = 0; S[6] = 0; S[1] = g + BR; return 4; }
+    if (sp > 1e-5) { ax -= dec * S[3] / sp; az -= dec * S[5] / sp; }
+    S[3] += ax * dt; S[5] += az * dt; S[0] += S[3] * dt; S[2] += S[5] * dt; S[1] = gh(S[0], S[2]) + BR;
+    // the cup takes a ball that is not going too fast; a fast one lips out
+    if (pd < 0.07) { if (sp < 1.9) { S[6] = 0; return 3; } S[3] *= 0.985; S[5] *= 0.985; }
+  }
+  return 0;
+}
+// sets ball S off from (x, y, z) with club c at `power` (0..1) along `yaw`
+function launch(S, x, y, z, c, power, yaw, lie, pmax) {
+  S[0] = x; S[1] = y; S[2] = z; S[8] = 0;
+  if (c === PUTTER) { const v = pmax * power; S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
+  // from sand and marsh the wedges lose least
+  const C = CLUBS[c], lp = c >= PUTTER - 2 ? mix(L_P[lie], 1, 0.6) : L_P[lie], v = C[2] * power * lp, la = (C[1] + (lie === 4 ? 4 : 0)) * PI / 180;
+  S[3] = sin(yaw) * cos(la) * v; S[4] = sin(la) * v; S[5] = -cos(yaw) * cos(la) * v; S[6] = 1; S[7] = C[3] * (lie === 0 || lie > 3 ? 0.6 : 1); S[1] += 0.012;
+}
+// plays a shot through without drawing it; leaves the ball's resting place in SB and returns how far it went
+function simShot(c, power, yaw, pmax) {
+  launch(SB, B[0], B[1], B[2], c, power, yaw, lieNow, pmax);
+  // (a ball that drops counts as having gone the distance, so the mark is the gentlest swing that gets there)
+  for (let i = 0; i < 6000; i++) { const e = ballStep(SB, 1 / 120); if (e === 3) return pinD + 0.01; if (e > 1) break; }
+  return hypot(SB[0] - B[0], SB[2] - B[2]);
+}
+
+// ---------------------------------------------------------------- state
+// mode: 0 wandering (the game leaves the camera alone), 1 at the ball, 2 watching a shot, 3 holed out
+let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aimYaw = 0, charge = -1, pRef = 1, pMaxPutt = 4, holed = false;
+let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, trT = 0, fade = 0, landed = false, penalty = false;
+const FROM = new Float64Array(3), SHD = new Float64Array(2);
+const ARC = new Float32Array(400 * 3), TRL = new Float32Array(256 * 3);
+// camera glide: from where it is to a new place and bearing
+const GL = new Float64Array(12); let glT = 1, glD = 1;
+// things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
+const SFX = new Float32Array(32); let sfxN = 0;
+const sfx = (k, v) => { if (sfxN < 16) { SFX[sfxN * 2] = k; SFX[sfxN * 2 + 1] = v; sfxN++; } };
+const hEl = { k: $('hk'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pt: $('pt'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), sr: $('sr'), sd: $('sd') };
+const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'flight', 'done'][m]; };
+
+function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
+// the pose behind the ball for bearing `yaw`: writes x, y, z into GL[6..8]
+function addressPose(yaw) {
+  const D = club === PUTTER ? 3.0 : 2.6, x = B[0] - sin(yaw) * D, z = B[2] + cos(yaw) * D;
+  GL[6] = x; GL[7] = max(gh(x, z) + 1.15, B[1] + (club === PUTTER ? 1.5 : 1.6)); GL[8] = z;
+}
+function glideTo(x, y, z, yaw, pit, dur) {
+  GL[0] = F[CX]; GL[1] = F[CY]; GL[2] = F[CZ]; GL[3] = F[YAW]; GL[4] = F[PIT];
+  GL[6] = x; GL[7] = y; GL[8] = z; GL[9] = GL[3] + (yaw - GL[3] - round((yaw - GL[3]) / TAU) * TAU); GL[10] = pit; glT = 0; glD = dur;
+}
+// the club for the shot at hand: the putter on the green, else the shortest club that reaches the pin
+function pickClub() {
+  lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
+  if (lieNow === 3 || (lieNow === 2 && pinD < 14)) return PUTTER;
+  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= pinD) c = i;
+  return c;
+}
+// the swing that would stop the ball at the pin's distance (shown as the mark on the power bar)
+function setRef() {
+  lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
+  pMaxPutt = clamp(sqrt(2 * L_D[lieNow] * (pinD * 1.6 + 2.5)), 1.5, 11);
+  const yaw = atan2(PIN[0] - B[0], -(PIN[1] - B[2]));
+  let lo = 0.04, hi = 1;
+  if (simShot(club, 1, yaw, pMaxPutt) < pinD) lo = 1;
+  else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw, pMaxPutt) < pinD) lo = m; else hi = m; }
+  pRef = lo; arcDirty = true;
+  hEl.pt.style.left = pRef * 100 + '%';
+}
+function setClub(c) { club = clamp(c, 0, PUTTER); setRef(); hudText(); }
+// stand behind the ball, facing the pin (gliding there from wherever the camera is)
+function toBall(dur = 0.9) {
+  if (holed) return;
+  club = pickClub(); setRef();
+  aimYaw = atan2(PIN[0] - B[0], -(PIN[1] - B[2]));
+  addressPose(aimYaw);
+  glideTo(GL[6], GL[7], GL[8], aimYaw, club === PUTTER ? -0.3 : -0.1, dur);
+  fly = true; onG = false; charge = -1; setMode(1); hudText();
+}
+function golfReset() {
+  strokes = 0; holed = false; penalty = false; trN = 0; fade = 0;
+  placeBall(TEE[0], TEE[1]);
+  started = true; body.classList.remove('won');
+  toBall(1.6);
+}
+// leave the ball where it lies and go for a walk (or a flight)
+function golfRoam() { if (gMode === 1 || gMode === 3) { charge = -1; glT = 1; setMode(0); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
+const golfBusy = () => gMode === 2;
+
+// ---------------------------------------------------------------- the swing
+function swingStart() { if (gMode === 1 && glT >= 1 && charge < 0) charge = 0; }
+function swingEnd() {
+  if (gMode !== 1 || charge < 0) return;
+  // the bar fills in a second and falls back; where you let go is the swing
+  const u = charge % 2, p = max(u < 1 ? u : 2 - u, 0.03); charge = -1;
+  const g1 = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, g2 = (Math.random() + Math.random() - 1) * 0.02;
+  FROM[0] = B[0]; FROM[1] = B[1]; FROM[2] = B[2];
+  launch(B, B[0], B[1], B[2], club, p * (1 + g2), aimYaw + g1 * L_S[lieNow] * (club === PUTTER ? 0.5 : 1), lieNow, pMaxPutt);
+  strokes++; landed = false; penalty = false;
+  SHD[0] = sin(aimYaw); SHD[1] = -cos(aimYaw);
+  chase = club !== PUTTER && p * CLUBS[club][2] > 26; shotT = 0; restT = 0; trN = 0; trT = 0; fade = 1;
+  sfx(club === PUTTER ? 2 : 1, p * (club === PUTTER ? 0.6 : 1));
+  setMode(2); hudText();
+}
+const SCORES = ['Albatross', 'Eagle', 'Birdie', 'Par', 'Bogey', 'Double bogey', 'Triple bogey'];
+function holeOut() {
+  holed = true; setMode(3); B[1] = gh(PIN[0], PIN[1]) - 0.06; B[0] = PIN[0]; B[2] = PIN[1];
+  const d = strokes - PAR;
+  hEl.sr.textContent = strokes === 1 ? 'Hole in one!' : d + 3 < SCORES.length ? SCORES[d + 3] : d + ' over par';
+  hEl.sd.textContent = strokes + (strokes === 1 ? ' stroke' : ' strokes') + ' on a par ' + PAR;
+  body.classList.add('won'); hudText();
+  // the card has buttons: give the mouse back
+  document.exitPointerLock?.();
+}
+
+// ---------------------------------------------------------------- per frame
+// moves the camera while the game has it; false when the visitor is walking or flying freely
+function golfCam(dt, dyw, dpt) {
+  if (gMode === 0) return false;
+  if (glT < 1) {
+    // gliding to a new stance
+    glT = min(1, glT + dt / glD); const k = glT * glT * (3 - 2 * glT), k2 = sin(PI * glT) * min(6, hypot(GL[6] - GL[0], GL[8] - GL[2]) * 0.06);
+    F[CX] = mix(GL[0], GL[6], k); F[CY] = mix(GL[1], GL[7], k) + k2; F[CZ] = mix(GL[2], GL[8], k); F[YAW] = mix(GL[3], GL[9], k); F[PIT] = mix(GL[4], GL[10], k);
+  } else if (gMode === 1) {
+    // at the ball: turning the view turns the aimYaw
+    aimYaw += dyw * 0.5; F[YAW] = aimYaw; F[PIT] = clamp(F[PIT] - dpt, -1.0, 0.5);
+    addressPose(aimYaw); F[CX] = GL[6]; F[CY] = GL[7]; F[CZ] = GL[8];
+  } else if (gMode === 2) {
+    // watching the shot: first from where it was struck, then (a full shot) following the ball down
+    let tx = B[0], ty = B[1], tz = B[2];
+    if (chase && shotT > 0.5) {
+      const sp = hypot(B[3], B[5]), back = 6.5 + sp * 0.11, x = B[0] - SHD[0] * back, z = B[2] - SHD[1] * back, k = 1 - exp(-dt * 2.4);
+      const y = max(B[1] + 1.4 + sp * 0.03, max(gh(x, z), SEA) + 1.7);
+      F[CX] += (x - F[CX]) * k; F[CZ] += (z - F[CZ]) * k; F[CY] += (y - F[CY]) * k;
+      const lo = max(gh(F[CX], F[CZ]), SEA) + 1.2; if (F[CY] < lo) F[CY] = lo;
+    }
+    const dx = tx - F[CX], dy = ty - F[CY], dz = tz - F[CZ], k = 1 - exp(-dt * 9);
+    let dw = atan2(dx, -dz) - F[YAW]; dw -= round(dw / TAU) * TAU;
+    F[YAW] += dw * k; F[PIT] += (clamp(atan2(dy, sqrt(dx * dx + dz * dz)), -1.2, 1.2) + 0.06 - F[PIT]) * k;
+  } else {
+    // holed out: a slow turn around the green
+    const a = F[TIME] * 0.1, x = PIN[0] + cos(a) * 19, z = PIN[1] + sin(a) * 19, y = gh(PIN[0], PIN[1]) + 4.2;
+    const k = 1 - exp(-dt * 1.5);
+    F[CX] += (x - F[CX]) * k; F[CY] += (max(y, gh(x, z) + 1.6) - F[CY]) * k; F[CZ] += (z - F[CZ]) * k;
+    const dx = PIN[0] - F[CX], dz = PIN[1] - F[CZ]; let dw = atan2(dx, -dz) - F[YAW]; dw -= round(dw / TAU) * TAU;
+    F[YAW] += dw * k; F[PIT] += (-0.12 - F[PIT]) * k;
+  }
+  F[EYE] = F[CY]; F[SPD] = 0; F[VX] = F[VY] = F[VZ] = 0;
+  return true;
+}
+function golfTick(dt) {
+  if (!started) return;
+  if (charge >= 0 && gMode !== 1) charge = -1;
+  if (charge >= 0) { charge += dt * 1.0; const u = charge % 2; hEl.pf.style.transform = `scaleX(${u < 1 ? u : 2 - u})`; }
+  if (gMode === 2) {
+    shotT += dt;
+    if (B[6]) {
+      // the ball flies in small steps, so a fast one cannot skip through the ground
+      const n = Math.ceil(dt * 240);
+      for (let i = 0; i < n && B[6]; i++) {
+        const e = ballStep(B, dt / n);
+        if (e === 1) { const lie = surfAt(B[0], B[2]); sfx(lie > 3 ? 4 : 3, min(bounceV / 14, 1)); landed = true; }
+        else if (e === 2) { sfx(5, 1); penalty = true; }
+        else if (e === 3) { sfx(6, 1); holeOut(); return; }
+      }
+      // the tracer: a point every sixtieth of a second while it is in the air
+      trT += dt; if (B[6] === 1 && trT > 1 / 60 && trN < 256) { trT = 0; TRL[trN * 3] = B[0]; TRL[trN * 3 + 1] = B[1]; TRL[trN * 3 + 2] = B[2]; trN++; }
+    } else {
+      // at rest: a moment to take it in, then on to the ball (or back, after a ball in the water)
+      restT += dt;
+      if (restT > (penalty ? 1.6 : 1.1)) {
+        if (penalty) { strokes++; placeBall(FROM[0], FROM[2]); note('In the water · one stroke penalty'); penalty = false; }
+        toBall(chase ? 1.1 : 0.8);
+      }
+    }
+  } else if (fade > 0) fade = max(0, fade - dt * 0.6);
+  // aiming arc: redrawn when the aimYaw has moved
+  if (gMode === 1 && (arcDirty || abs(aimYaw - arcYaw) > 0.0015)) {
+    arcDirty = false; arcYaw = aimYaw; arcN = 0;
+    if (club === PUTTER) {
+      // a putt shows its line, not its break: reading the green is left to you
+      const L = min(pinD * 1.15 + 0.5, 14);
+      for (let d = 0.25; d < L && arcN < 400; d += 0.25) { const x = B[0] + sin(aimYaw) * d, z = B[2] - cos(aimYaw) * d; ARC[arcN * 3] = x; ARC[arcN * 3 + 1] = gh(x, z) + 0.035; ARC[arcN * 3 + 2] = z; arcN++; }
+    } else {
+      launch(SB, B[0], B[1], B[2], club, pRef, aimYaw, lieNow, 0);
+      for (let i = 0; i < 2400 && arcN < 400; i++) { if (i % 6 === 0) { ARC[arcN * 3] = SB[0]; ARC[arcN * 3 + 1] = SB[1]; ARC[arcN * 3 + 2] = SB[2]; arcN++; } if (ballStep(SB, 1 / 120)) break; }
+      ARC[arcN * 3] = SB[0]; ARC[arcN * 3 + 1] = SB[1]; ARC[arcN * 3 + 2] = SB[2]; arcN++;
+    }
+  }
+  if ((hudT -= dt) < 0) { hudT = 0.1; hudLive(); }
+}
+// the lines of text on screen
+function hudText() {
+  hEl.k.textContent = holed ? strokes + (strokes === 1 ? ' stroke' : ' strokes') : gMode === 2 ? 'Stroke ' + strokes : 'Stroke ' + (strokes + 1);
+  hEl.cn.textContent = CLUBS[club][0];
+  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (strokes === 0 && lieNow === 1 ? 'Tee' : LIES[lieNow]);
+  hEl.pf.style.transform = 'scaleX(0)';
+}
+// where the pin and the ball are on screen, and which way the wind blows as seen from here
+const SCR = new Float64Array(3);
+function project(x, y, z) {
+  const m = UB, w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  SCR[2] = w; if (w < 0.2) return false;
+  SCR[0] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * canvas.clientWidth; SCR[1] = (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * canvas.clientHeight;
+  return SCR[0] > -40 && SCR[0] < canvas.clientWidth + 40 && SCR[1] > -40 && SCR[1] < canvas.clientHeight + 40;
+}
+function hudLive() {
+  const py = gh(PIN[0], PIN[1]) + 2.75, dc = hypot(PIN[0] - F[CX], PIN[1] - F[CZ]), db = hypot(B[0] - F[CX], B[2] - F[CZ]);
+  if (!holed && gMode < 2 && dc > 28 && project(PIN[0], py, PIN[1])) { hEl.pin.style.cssText = `display:block;left:${SCR[0].toFixed(1)}px;top:${SCR[1].toFixed(1)}px`; hEl.pd.textContent = ((gMode === 1 ? pinD : dc) * YD).toFixed(0); }
+  else hEl.pin.style.display = 'none';
+  if (!holed && gMode === 0 && db > 9 && project(B[0], B[1] + 0.5 + db * 0.012, B[2])) hEl.bm.style.cssText = `display:block;left:${SCR[0].toFixed(1)}px;top:${SCR[1].toFixed(1)}px`;
+  else hEl.bm.style.display = 'none';
+  // the arrow points where the wind is going, up being the way you face
+  hEl.wa.style.transform = `rotate(${atan2(WX * cos(F[YAW]) + WZ * sin(F[YAW]), WX * sin(F[YAW]) - WZ * cos(F[YAW]))}rad)`;
+}
+
+// ---------------------------------------------------------------- drawing
+const BI = new Float32Array(4), ibBall = device.createBuffer({ size: 16, usage: BU.VERTEX | BU.COPY_DST });
+const LMAX = 6000, LV7 = new Float32Array(LMAX * 7), vbLines = device.createBuffer({ size: LV7.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+let lN = 0;
+// a ribbon from a to b that faces the eye, w wide: brightness, alpha at both ends, dash coordinate at both ends
+function seg(ax, ay, az, bx, by, bz, w, br, a0, a1, d0, d1) {
+  if (lN + 6 > LMAX) return;
+  const mx = F[CX] - (ax + bx) / 2, my = F[CY] - (ay + by) / 2, mz = F[CZ] - (az + bz) / 2, dx = bx - ax, dy = by - ay, dz = bz - az;
+  let sx = dy * mz - dz * my, sy = dz * mx - dx * mz, sz = dx * my - dy * mx; const l = sqrt(sx * sx + sy * sy + sz * sz) || 1, k = w * sqrt(mx * mx + my * my + mz * mz) / l;
+  sx *= k; sy *= k; sz *= k;
+  const V = LV7; let o = lN * 7;
+  const put = (x, y, z, a, d) => { V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = br; V[o + 4] = a; V[o + 5] = d; V[o + 6] = 0; o += 7; };
+  put(ax - sx, ay - sy, az - sz, a0, d0); put(ax + sx, ay + sy, az + sz, a0, d0); put(bx + sx, by + sy, bz + sz, a1, d1);
+  put(ax - sx, ay - sy, az - sz, a0, d0); put(bx + sx, by + sy, bz + sz, a1, d1); put(bx - sx, by - sy, bz - sz, a1, d1);
+  lN += 6;
+}
+// called before each frame is drawn: the ball for the shaders, and this frame's lines
+function golfUniforms(m) {
+  m[72] = B[0]; m[73] = started ? B[1] : -100; m[74] = B[2]; m[75] = BR;
+  BI[0] = B[0]; BI[1] = started ? B[1] : -100; BI[2] = B[2]; BI[3] = BR; Q.writeBuffer(ibBall, 0, BI);
+  lN = 0;
+  if (!started) return;
+  if (gMode === 1 && glT >= 1 && arcN > 1) {
+    // the aiming arc, dashed, and a ring where the ball should come down
+    const put = club === PUTTER, W = put ? 0.0011 : 0.0014; let len = 0;
+    for (let i = 0; i < arcN - 1; i++) {
+      const a = i * 3, l = hypot(ARC[a + 3] - ARC[a], ARC[a + 4] - ARC[a + 1], ARC[a + 5] - ARC[a + 2]), al = (put ? 0.75 : 0.6) * min(1, (i + 1) / 3);
+      seg(ARC[a], ARC[a + 1], ARC[a + 2], ARC[a + 3], ARC[a + 4], ARC[a + 5], W, 1.6, al, al, len / (put ? 0.5 : 3), (len + l) / (put ? 0.5 : 3)); len += l;
+    }
+    if (!put) { const a = (arcN - 1) * 3, R = 1.3; for (let i = 0; i < 28; i++) { const u = i / 28 * TAU, v = (i + 1) / 28 * TAU, x0 = ARC[a] + cos(u) * R, z0 = ARC[a + 2] + sin(u) * R, x1 = ARC[a] + cos(v) * R, z1 = ARC[a + 2] + sin(v) * R;
+      seg(x0, max(gh(x0, z0), SEA) + 0.07, z0, x1, max(gh(x1, z1), SEA) + 0.07, z1, 0.0016, 1.6, 0.8, 0.8, -1, -1); } }
+  }
+  if (trN > 1 && fade > 0) {
+    // the tracer: bright at the ball, fading back along its flight
+    for (let i = 0; i < trN - 1; i++) { const a = i * 3, u0 = i / trN, u1 = (i + 1) / trN; seg(TRL[a], TRL[a + 1], TRL[a + 2], TRL[a + 3], TRL[a + 4], TRL[a + 5], 0.0012, 2.2, fade * u0 * u0 * 0.8, fade * u1 * u1 * 0.8, -1, -1); }
+    if (B[6] === 1) { const a = (trN - 1) * 3; seg(TRL[a], TRL[a + 1], TRL[a + 2], B[0], B[1], B[2], 0.0012, 2.2, fade * 0.8, fade * 0.8, -1, -1); }
+  }
+  if (lN) Q.writeBuffer(vbLines, 0, LV7, 0, lN * 7);
+}
+// pass 0: the ball, with the solid things; pass 1: the lines, over the water
+function golfDraw(r, pass) {
+  if (!started) return;
+  if (!pass) { if (!holed) { r.setPipeline(pBall); r.setVertexBuffer(0, ibBall); r.draw(4, 1); } }
+  else if (lN) { r.setPipeline(pLine); r.setVertexBuffer(0, vbLines); r.draw(lN); }
+}
