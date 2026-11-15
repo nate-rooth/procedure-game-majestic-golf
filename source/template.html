@@ -64,7 +64,7 @@ h1 {
 p { margin: 0; }
 #a { display: grid; width: 33em; max-width: 100%; }
 #a > * { grid-area: 1/1; transition: opacity .8s, visibility .8s; }
-#s, #w, #q, #k, #h, #e, #f, #u { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
+#s, #w, #q, #k, #h, #e, #f, #u, #hp { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
 #u { color: var(--amber); text-shadow: 0 1px 6px var(--shade); }
 #w { margin-top: 1.2em; color: var(--amber); text-wrap: balance; }
 
@@ -97,15 +97,17 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
   box-shadow: inset 0 -.2em color-mix(in srgb, var(--shade) 20%, transparent), 0 0 2em color-mix(in srgb, var(--ember) 60%, transparent);
 }
 
-/* dark plates under the start button: other ways in, detail level, list of controls, touch hint */
-#e, #q, #k, #h { padding: 1em 1.6em; border-radius: .7em; background: color-mix(in srgb, var(--night) 70%, transparent); }
+/* dark plates under the start button: the holes, other ways in, detail level, list of controls, touch hint */
+#e, #q, #k, #h, #hp { padding: 1em 1.6em; border-radius: .7em; background: color-mix(in srgb, var(--night) 70%, transparent); }
 
-/* rows of plain buttons: wander / views / restart, and the detail level (current one lit) */
-#e, #q { display: flex; align-items: center; gap: .4em; padding: .4em; }
-#q span { flex: 1; color: var(--amber); }
-#e button, #q button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: var(--bone); }
-#e button:hover, #q button:hover { background: color-mix(in srgb, var(--amber) 20%, transparent); }
-#q .on {
+/* rows of plain buttons: the nine holes (the one you are on lit), wander / views / restart, and the detail level */
+#e, #q, #hp { display: flex; align-items: center; gap: .4em; padding: .4em; }
+#q span, #hp span { flex: 1; color: var(--amber); }
+#hp span { flex: 1.6; }
+#e button, #q button, #hp button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: var(--bone); }
+#hp button { flex: 1; min-width: 0; }
+#e button:hover, #q button:hover, #hp button:hover { background: color-mix(in srgb, var(--amber) 20%, transparent); }
+#q .on, #hp .on {
   background: linear-gradient(var(--cream), var(--ember)); box-shadow: inset 0 -.2em color-mix(in srgb, var(--shade) 20%, transparent);
   color: var(--ink); pointer-events: none;
 }
@@ -119,10 +121,15 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
   min-width: 1.1em; padding: .2em .5em; border-radius: .35em; background: var(--bone);
   box-shadow: inset 0 -.15em color-mix(in srgb, var(--shade) 25%, transparent); color: var(--ink); text-align: center;
 }
-/* touch: no keys to list; a hint instead, and buttons in the scene */
+/* touch: no keys to list; a hint instead, and buttons in the scene. On a short screen the hint and the credit go too */
 #h, #j, #tb { display: none; }
-@media (pointer: coarse), (max-height: 34em) {
+@media (pointer: coarse), (max-height: 36em) {
   #k { display: none; }
+}
+@media (max-height: 30em) {
+  #h, #f { display: none !important; }
+  #m { gap: min(1em, 3vmin); padding-bottom: max(1em, env(safe-area-inset-bottom, 0px)); }
+  h1 { font-size: 3.2em; }
 }
 @media (pointer: coarse) {
   #h { display: block; text-wrap: balance; }
@@ -164,7 +171,7 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
 #hud p, #hud div, #hud h2 { text-shadow: 0 1px 5px color-mix(in srgb, var(--shade) 90%, transparent); }
 #hs, #hw, #hc { position: absolute; padding: .55em .9em; border-radius: .6em; background: color-mix(in srgb, var(--night) 55%, transparent); }
 /* top left: the hole and the stroke you are on */
-#hs { top: max(.8em, env(safe-area-inset-top, 0px)); left: max(.9em, env(safe-area-inset-left, 0px)); font-size: .8em; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+#hs { top: max(.8em, env(safe-area-inset-top, 0px)); left: max(.9em, env(safe-area-inset-left, 0px)); display: grid; font-size: .8em; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
 #hs b { display: block; font-size: 1.5em; letter-spacing: .06em; color: var(--bone); }
 /* top right, left of the menu button: the wind */
 #hw { top: max(.8em, env(safe-area-inset-top, 0px)); right: calc(max(.9em, env(safe-area-inset-right, 0px)) + 3.4em); display: flex; align-items: center; gap: .5em; font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
@@ -200,7 +207,14 @@ body:not([data-golf=address]) #ts, body:not([data-golf=address]) #tc, [data-golf
 }
 .g.won #sc { opacity: 1; visibility: visible; }
 h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--cream); }
-#sd { font-size: .85em; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+#sd { font-size: .85em; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); text-wrap: balance; text-align: center; }
+/* the round, hole by hole: number over strokes; under par in gold, over par dimmed, the hole just played ringed */
+#st { display: flex; gap: .3em; font-variant-numeric: tabular-nums; }
+#st i { display: grid; justify-items: center; min-width: 1.9em; padding: .25em 0; border-radius: .35em; background: color-mix(in srgb, var(--night) 55%, transparent); font-style: normal; }
+#st b { font-size: .6em; color: var(--amber); opacity: .8; }
+#st .under span { color: var(--amber); }
+#st .over span { opacity: .7; }
+#st .cur { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--amber) 70%, transparent); }
 #sc p:last-child { display: flex; gap: .7em; margin-top: .4em; }
 #sw { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--amber) 60%, transparent); color: var(--bone); }
 @media (prefers-reduced-motion: reduce) {
@@ -217,6 +231,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
     <div id="l"><div id="p"><i id="b"></i></div><p id="s">Waking…</p><p id="w" hidden>Use Google Chrome for optimal experience</p></div>
     <div id="g">
       <button id="d">Tee off</button>
+      <p id="hp"><span>Hole</span><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button></p>
       <p id="e"><button id="bw">Just wander</button><button id="bv">Next view</button><button id="br">Restart hole</button></p>
       <p id="q"><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
       <div id="k">
@@ -241,8 +256,8 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
   <p id="f">Every dune, wave and palmetto is made by code as the page loads · built on the Dark Forest engine</p>
 </div>
 <div id="hud">
-  <p id="hs">Hole 1 · Par 3<b id="hk">Stroke 1</b></p>
-  <p id="hw"><i id="wa">↑</i><span>6 mph</span></p>
+  <p id="hs"><span id="hn">Hole 1 · Par 3</span><b id="hk">Stroke 1</b></p>
+  <p id="hw"><i id="wa">↑</i><span id="wt">6 mph</span></p>
   <div id="hc">
     <p><b id="cn">6 Iron</b><span id="cd"></span></p>
     <div id="pm"><i id="pf"></i><i id="pt"></i></div>
@@ -250,7 +265,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
   <p id="tb"><button id="tfl">Fly</button><button id="tw"><span class="a1">Walk</span><span class="a0">To ball</span></button><button id="tc">Club</button><button id="ts">Swing</button></p>
   <p id="pin"><b id="pd"></b> yd</p>
   <p id="bm">Ball</p>
-  <div id="sc"><h2 id="sr">Par</h2><p id="sd"></p><p><button id="sa">Play again</button><button id="sw">Stay a while</button></p></div>
+  <div id="sc"><h2 id="sr">Par</h2><p id="sd"></p><p id="st"></p><p><button id="sa">Next hole</button><button id="sw">Stay a while</button></p></div>
 </div>
 <button id="o" aria-label="Menu">≡</button>
 <div id="j"><i></i></div>

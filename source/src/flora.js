@@ -223,29 +223,28 @@ function genLog() {
   }
   return { tubes, r: r0, h: L, cr: L / 2 };
 }
-// the flagstick: a thin pole, and a flag that streams downwind (wx, wz)
-function genFlag(wx, wz) {
+// the flagstick: a thin pole, and a flag that streams along +x (each hole turns it to its wind)
+function genFlag(wx = 1, wz = 0) {
   const tubes = [{ pts: [[0, -0.25, 0], [0, 1.1, 0], [0, 2.3, 0]], lvl: 0, sides: [6, 5, 4], radf: () => 0.013, aux: () => 1 }];
   const cards = [{ b: [wx * 0.013, 2.08, wz * 0.013], d: [wx, 0, wz], s: [0, 1, 0], len: 0.56, wid: 0.36, fix: 1, o: { rows: 5, nb: [-wz, 0.3, wx], nk: 0.2, sw0: 0, sw1: 1, ao0: 1 } }];
   return { tubes, cards, r: 0, h: 2.4, cr: 0.6 };
 }
 function genMarker() { return { mesh: [icosphere(2, (x, y, z) => [x * 0.06, y * 0.06 + 0.05, z * 0.06, 1])], r: 0.06, h: 0.2, cr: 0.1 }; }
 
-// ---------------------------------------------------------------- the island's plants: models, then where everything stands
-function growCoast(T) {
-  const zone = T.zone;
+// ---------------------------------------------------------------- the models, made once and shared by every hole
+function makeModels() {
   rseed(30);
-  // --- models. Trees and other things seen from afar switch detail by distance: ld = [near, mid, far limit]
+  // Trees and other things seen from afar switch detail by distance: ld = [near, mid, far limit]
   const TL = [70, 170, 1e4], ML = [40, 110, 320], ALL = [1e4, 1e4, 1e4];
   const reg = (n, f) => { const a = []; for (let i = 0; i < n; i++) a.push(f(i)); return a; };
-  const M = {
+  return {
     palm: reg(6, (i) => bake(genPalmetto(mix(3.2, 9, (i + rnd()) / 6)), 1, 7, 'palmetto', TL)),
     oak: reg(4, (i) => bake(genBroad(mix(9, 13, (i + rnd()) / 4), OAK), 3, 1, 'oak', TL)),
     pine: reg(3, (i) => bake(genPine(mix(15, 22, (i + rnd()) / 3)), 2, 5, 'pine', TL)),
     myrtle: reg(4, (i) => bake(genBroad(mix(1.7, 3.3, (i + rnd()) / 4), BUSH), 3, 6, 'myrtle', ML)),
     snag: reg(3, (i) => bake(genBroad(mix(3.5, 7, (i + rnd()) / 3), SNAG), 6, 0, 'snag', TL)),
     log: reg(4, () => bake(genLog(), 6, 0, 'log', ML)),
-    flag: [bake(genFlag(T.wind[0], T.wind[1]), 8, 12, 'flag', ALL)],
+    flag: [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: [bake(genMarker(), 9, 0, 'marker', ML)],
     // ground cover: one level of detail, drawn near the camera only
     oats: reg(4, () => bake(genSeaOats(), 0, 9, 'oats')),
@@ -254,8 +253,12 @@ function growCoast(T) {
     cord: reg(3, () => bake(genCordgrass(), 0, 11, 'cord')),
     flower: reg(2, () => bake(genFlower(0), 0, 4, 'flower')),
   };
+}
 
-  // --- placement
+// ---------------------------------------------------------------- where everything stands on the hole being built
+function growCoast(T, M) {
+  const zone = T.zone;
+  rseed(30);
   const big = [];                                   // things with levels of detail: 12 floats each (instance record)
   const nCells = CELLS * CELLS, small = MODELS.map(() => Array.from({ length: nCells }, () => []));
   const cellOf = (x, z) => clamp(floor((x + HW) / CELLW), 0, CELLS - 1) + CELLS * clamp(floor((z + HW) / CELLW), 0, CELLS - 1);
@@ -278,7 +281,8 @@ function growCoast(T) {
   const onGround = (x, z, k = 1) => { const dx = gh(x + 0.5, z) - gh(x - 0.5, z), dz = gh(x, z + 0.5) - gh(x, z - 0.5), l = hypot(dx * k, 1, dz * k); return qMul(qFromY(-dx * k / l, 1 / l, -dz * k / l), qAxis(0, 1, 0, rnd() * TAU)); };
   const sand = (x, z) => SANDF[fidx(x, z)], marsh = (x, z) => MARF[fidx(x, z)];
   // how far (x, z) is from the game: the line of play, the green and its bunkers, the tee, the apron
-  const play = (x, z) => min(sdSeg(x, z, TEE[0], TEE[1], GRN[0], GRN[1]) - 26, -sdGreen(x, z) - 13, -sdBunk(x, z) - 5, -sdMown(x, z) - 6, hypot(x - TEE[0], z - TEE[1]) - 13);
+  const gap = HO.trees.gap || 26;
+  const play = (x, z) => { let d = min(-sdGreen(x, z) - 13, -sdBunk(x, z) - 5, -sdMown(x, z) - 6, hypot(x - TEE[0], z - TEE[1]) - 13); for (let i = 1; i < AP.length; i++) d = min(d, sdSeg(x, z, AP[i - 1][0], AP[i - 1][1], AP[i][0], AP[i][1]) - gap); return d; };
   const cut = (x, z) => max(sdGreen(x, z) + 1.5, sdMown(x, z) + 0.4, sdBunk(x, z) + 0.9);   // > 0 on anything mown or raked
 
   const tree = (sp, x, z, sc) => {
@@ -290,21 +294,26 @@ function growCoast(T) {
     if (sp !== 'snag') splat(x, z, md.cr * sc * 1.1, sp === 'oak' ? 1 : sp === 'palm' ? 0.55 : 0.7);
     return true;
   };
-  // specimen trees, set by hand: palmettos behind the green and beside the tee, an oak over the lagoon
+  // specimen trees: set by hand where a hole says so, otherwise palmettos behind the green and beside the tee
   rseed(31);
-  for (const [sp, x, z, sc] of [['palm', 93, 37, 1.1], ['palm', 97.5, 31, 0.95], ['palm', 90, 45, 0.9], ['palm', 102, 41, 1.15], ['palm', 96, 12, 1], ['palm', -93, -14, 1.1], ['palm', -90.5, 5.5, 0.9],
-    ['palm', -96, -3, 1], ['oak', -36, -34, 1.15], ['palm', 30, -30, 1], ['palm', 34.5, -26, 0.85], ['oak', 44, -34, 1]]) tree(sp, x, z, sc);
+  let spec = HO.trees.spec;
+  if (!spec) {
+    spec = []; const n = AP.length, a = AP[n - 2], l = hypot(GRN[0] - a[0], GRN[1] - a[1]), dx = (GRN[0] - a[0]) / l, dz = (GRN[1] - a[1]) / l;
+    for (let i = 0; i < 5; i++) { const f = HO.green.r + rr(9, 20), s = rr(-17, 17); spec.push(['palm', GRN[0] + dx * f - dz * s, GRN[1] + dz * f + dx * s, rr(0.85, 1.15)]); }
+    for (let i = 0; i < 3; i++) { const f = rr(11, 16), s = (i - 1) * rr(7, 10); spec.push(['palm', TEE[0] - TDX * f - TDZ * s, TEE[1] - TDZ * f + TDX * s, rr(0.85, 1.1)]); }
+  }
+  for (const [sp, x, z, sc] of spec) if (gh(x, z) > 0.9 && cut(x, z) < -2) tree(sp, x, z, sc);
   // maritime forest: a jittered grid thinned by a density field. Live oak, palmetto and pine on the upland, palmetto
   // and wax myrtle towards the dunes, none where the hole is played
   const G = 4;
   for (let gz = -58; gz < 58; gz++) for (let gx = -58; gx < 58; gx++) {
     const x = (gx + rnd()) * G, z = (gz + rnd()) * G, h = gh(x, z);
     if (h < 0.95 || play(x, z) < 0) continue;
-    const zo = zone(x, z), dO = zo.dO, im = zo.im, sd = sand(x, z), ham = T.HAM.some((c) => hypot(x - c[0], z - c[1]) < c[2]);
+    const zo = zone(x, z), dO = zo.dO, im = zo.im, sd = sand(x, z), ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2]);
     if (dO < 70 || lagQ(x, z) < 1.25 || (marsh(x, z) > 0.3 && !ham)) continue;
     // thick at both ends of the island and along the marsh, clumps elsewhere
-    const f = max(sstep(0.45, 0.62, fbm2(x * 0.014, z * 0.014, 3, 20)), sstep(105, 135, abs(x)), sstep(0.25, 0.6, im) * sstep(1, 0.75, im) * 0.9, ham ? 1 : 0);
-    if (rnd() > f * (1 - 0.8 * sd) * 0.42) continue;
+    const f = max(sstep(0.45, 0.62, fbm2(x * 0.014, z * 0.014, 3, 20)), sstep(105, 135, abs(x)), sstep(0.25, 0.6, im) * sstep(1, 0.75, im) * 0.9, ham ? 1 : 0, HO.trees.k > 2 ? 0.8 : 0);
+    if (rnd() > min(f * (1 - 0.8 * sd) * 0.42 * HO.trees.k, 0.92)) continue;
     const u = rnd(), sp = ham ? (u < 0.5 ? 'palm' : u < 0.8 ? 'oak' : 'myrtle') : dO < 100 || sd > 0.3 ? (u < 0.6 ? 'palm' : 'myrtle') : (u < 0.4 ? 'oak' : u < 0.68 ? 'palm' : u < 0.86 ? 'pine' : 'myrtle');
     tree(sp, x, z, rr(0.8, 1.2) * (sp === 'oak' && rnd() < 0.15 ? 1.3 : 1));
   }
@@ -333,9 +342,9 @@ function growCoast(T) {
     for (let t = -hl; t <= hl; t += 0.45) coll.push(x + d[0] * t, z + d[2] * t, md.r * 0.8 + 0.2);
     claim(x, z, 1.2);
   }
-  // the flagstick in the cup, and two markers on the tee
-  big.push(inst(M.flag[0], PIN[0], gh(PIN[0], PIN[1]), PIN[1], 1, [0, 0, 0, 1]));
-  for (const s of [-1, 1]) { const x = TEE[0] + HDX * 1.2 - HDZ * 2.3 * s, z = TEE[1] + HDZ * 1.2 + HDX * 2.3 * s; big.push(inst(M.marker[0], x, gh(x, z), z, 1, [0, 0, 0, 1])); }
+  // the flagstick in the cup, its flag turned downwind, and two markers on the tee
+  big.push(inst(M.flag[0], PIN[0], gh(PIN[0], PIN[1]), PIN[1], 1, qAxis(0, 1, 0, atan2(-HO.wind[1], HO.wind[0]))));
+  for (const s of [-1, 1]) { const x = TEE[0] + TDX * 1.2 - TDZ * 2.3 * s, z = TEE[1] + TDZ * 1.2 + TDX * 2.3 * s; big.push(inst(M.marker[0], x, gh(x, z), z, 1, [0, 0, 0, 1])); }
 
   // --- ground cover (Medium and Low keep every 2nd / 4th)
   let nth = 0;

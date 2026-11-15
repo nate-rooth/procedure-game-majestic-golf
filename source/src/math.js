@@ -3,9 +3,11 @@
 // ============================================================================
 const { sin, cos, sqrt, min, max, abs, floor, PI, pow, atan2, hypot, exp, round, sign } = Math;
 const TAU = PI * 2;
-// every random stream and the noise lattice start from the forest's seed
-const SEED0 = Math.imul(SEED + 1, 0x9E3779B1) | 0;
+// every random stream and the noise lattice start from the seed
+let SEED0 = Math.imul(SEED + 1, 0x9E3779B1) | 0;
 let _seed = SEED0;
+// each hole grows its land from its own variation of the seed (k = 0 is the seed itself)
+const reseed = (k) => { SEED0 = Math.imul(SEED + 1 + k * 7919, 0x9E3779B1) | 0; _seed = SEED0; };
 const rnd = () => {
   _seed = (_seed + 0x6D2B79F5) | 0;
   let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);

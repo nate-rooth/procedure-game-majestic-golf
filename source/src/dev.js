@@ -3,7 +3,13 @@
 // ============================================================================
 // window.DF gives scripts (screenshots, tests) a handle on the running scene
 window.DF = {
-  F, T, Wd, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB,
+  F, get T() { return T; }, get Wd() { return Wd; }, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB, HOLES, ROUND,
+  // build hole n (0-based); with play, step onto its tee
+  hole: (n, play) => loadHole(n, play), get loading() { return loading; }, get HN() { return HN; },
+  // a robot plays the hole out: always the suggested club, aim and swing. Returns what happened on each stroke
+  auto: (max = 14) => { const log = []; golfReset(); glT = 1;
+    for (let k = 0; k < max && !holed; k++) { glT = 1; const c = CLUBS[club][0], d = pinD, l = LIES[lieNow]; charge = pRef; swingEnd(); for (let i = 0; i < 4000 && gMode === 2; i++) tick(1 / 60); glT = 1; log.push(`${c} from ${l} ${(d * 1.0936).toFixed(0)}yd`); }
+    return { strokes, holed, par: PAR, log }; },
   look: (x, y, z, tx, ty, tz, f = true) => { golfRoam(); fly = f; onG = !f; lookAt(x, y, z, tx, ty, tz); F[EXA] = 1; },
   pose: (i) => { golfRoam(); goPose(i); tick(0); F[EXA] = 1; },
   hold: () => { dynT = -Infinity; },          // keep the resolution fixed

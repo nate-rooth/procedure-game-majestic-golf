@@ -3,7 +3,7 @@
 // ============================================================================
 // Each bird is one small mesh (a body and two hinged wings, bent in the vertex shader) and a path that is a plain
 // function of time, so there is no state to keep. Wing length 1 in the mesh; the instance gives the real size.
-function makeBirds(T) {
+function makeBirds() {
   rseed(50);
   const V = [], tri = (a, b, c) => V.push(...a, ...b, ...c);
   const nose = [0, 0, 0.55], tail = [0, 0, -0.5], top = [0, 0.07, 0.05], bot = [0, -0.06, 0.05], l = [-0.07, 0, 0.05], r = [0.07, 0, 0.05];
@@ -14,11 +14,12 @@ function makeBirds(T) {
   }
   const NG = 11, NPL = 7, N = NG + NPL, nv = V.length / 3;
   const vb = buf(new Float32Array(V), BU.VERTEX), I = new Float32Array(N * 8), ib = device.createBuffer({ size: I.byteLength, usage: BU.VERTEX | BU.COPY_DST });
-  // gulls: [centre x, z, radius, height, turning sense, phase, speed]
-  const GU = []; for (let i = 0; i < NG; i++) { const x = rr(-170, 170); GU.push([x, T.zs(x) - rr(-25, 70), rr(14, 42), rr(9, 34), rnd() < 0.5 ? -1 : 1, rnd() * TAU, rr(7.5, 10.5)]); }
+  // gulls: [centre x, z, radius, height, turning sense, phase, speed], set out again along each hole's shore
+  const GU = [];
   let time = 0;
   return {
     n: N, I,
+    reset() { rseed(51); GU.length = 0; for (let i = 0; i < NG; i++) { const x = rr(-170, 170); GU.push([x, T.zs(x) - rr(-25, 70), rr(14, 42), rr(9, 34), rnd() < 0.5 ? -1 : 1, rnd() * TAU, rr(7.5, 10.5)]); } },
     update(dt) {
       time += dt; const t = time;
       for (let i = 0; i < NG; i++) {

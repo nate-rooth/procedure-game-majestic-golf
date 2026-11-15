@@ -39,8 +39,8 @@ function mkSound(ac) {
   N(OscillatorNode, { frequency: 4350 }, cg); N(OscillatorNode, { frequency: 4480 }, G(0.5, cg));
   // pooled voices: tone -> envelope -> pan -> dry + reverb; and filtered noise the same way
   const pool = (n, send, type, to = out) => Array.from({ length: n }, () => { const p = N(StereoPannerNode, {}, to, G(send, wet)), g = G(0, p); return { p, g, o: N(OscillatorNode, { type }, g) }; });
-  const tone = pool(6, 0.3, 'sine'), cry = pool(3, 0.5, 'sawtooth', BQ('bandpass', 2100, 1.6, out));
-  const burst = Array.from({ length: 8 }, () => { const p = N(StereoPannerNode, {}, out, G(0.15, wet)), g = G(0, p), f = BQ('bandpass', 1000, 1, g); src(nw, 0.9 + Math.random() * 0.3, f); return { p, g, f }; });
+  const tone = pool(8, 0.3, 'sine'), cry = pool(3, 0.5, 'sawtooth', BQ('bandpass', 2100, 1.6, out));
+  const burst = Array.from({ length: 14 }, () => { const p = N(StereoPannerNode, {}, out, G(0.15, wet)), g = G(0, p), f = BQ('bandpass', 1000, 1, g); src(nw, 0.9 + Math.random() * 0.3, f); return { p, g, f }; });
   // one note: pitch glides f0 -> f1 over dur, level rises to vol in att then dies away
   const play = (vs, t, f0, f1, dur, vol, att, pan) => {
     const v = vs.shift(), f = v.o.frequency, g = v.g.gain; vs.push(v);
@@ -104,7 +104,19 @@ function mkSound(ac) {
       else if (k === 4) { puff(t, 'lowpass', 260, 0.6, 0.12, (0.12 + 0.2 * v) * (0.3 + 0.7 * PL[1]), PL[0]); puff(t, 'highpass', 4500, 0.4, 0.1, 0.05 * PL[1], PL[0]); } // into sand
       else if (k === 5) { // into the water
         const g = 0.3 + 0.7 * PL[1]; puff(t, 'bandpass', 1300, 0.6, 0.3, 0.3 * g, PL[0]); puff(t + 0.05, 'highpass', 3000, 0.5, 0.4, 0.1 * g, PL[0]); play(tone, t, 320, 520, 0.12, 0.08 * g, 0.004, PL[0]);
-      } else { for (let j = 0; j < 4; j++) { play(tone, t + j * 0.075 + Math.random() * 0.01, 1250 - j * 110, 900, 0.035, 0.11 * (1 - j / 6), 0.002, PL[0] * 0.5); puff(t + j * 0.075, 'bandpass', 2600, 4, 0.02, 0.1, PL[0] * 0.5); } } // the cup
+      } else {
+        // the ball drops into the cup: a tick off the rim, a short fall, a hollow knock on the bottom, then a few
+        // bounces that come quicker and quieter as it settles
+        const pan = PL[0] * 0.4; let tt = t + 0.14, lv = 1, gap = 0.115;
+        puff(t, 'bandpass', 3400, 3, 0.012, 0.1, pan);
+        for (let j = 0; j < 6; j++) {
+          const f = 610 + Math.random() * 90 + j * 45;
+          puff(tt, 'bandpass', f, 9, 0.06, 0.6 * lv, pan);                       // the hollow of the cup ringing
+          puff(tt, 'bandpass', f * 3.1, 4, 0.014, 0.2 * lv, pan);                // the click of the ball on it
+          play(tone, tt, f * 0.5, f * 0.43, 0.07, 0.14 * lv, 0.002, pan);        // and the knock underneath
+          tt += gap * (0.92 + Math.random() * 0.16); gap *= 0.6; lv *= 0.58;
+        }
+      }
     }
     sfxN = 0;
   };

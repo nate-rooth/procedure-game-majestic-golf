@@ -195,7 +195,6 @@ fn clouds(rd: vec3f, sun: vec3f) -> vec4f {
 const W_TERR = S_B + /*wgsl*/`
 struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f };
 @vertex fn vs(@location(0) p: vec3f, @location(1) n: vec4f) -> VO { var o: VO; o.cp = g.vp * vec4f(p, 1.); o.wp = p; o.n = n.xyz; return o; }
-const HD = vec2f(${HDX.toFixed(4)}, ${HDZ.toFixed(4)});
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let n0 = normalize(i.n); let dist = length(i.wp - g.cam.xyz); let p = i.wp.xz; let uv = p / 480. + .5;
   let gm = textureSample(tM, sC, uv); let cm = textureSample(tC, sC, uv);
@@ -206,7 +205,7 @@ const HD = vec2f(${HDX.toFixed(4)}, ${HDZ.toFixed(4)});
   let e = clamp(length(fwidth(p)), .02, 2.);
   let bunk = ss(-e, e, cm.a);
   let gr0 = ss(-e, e, cm.g); let fr0 = ss(-1.3 - e, -1.3 + e, cm.g);
-  let turf = max(ss(-e, e, cm.b), fr0) * (1. - bunk);
+  let turf = max(ss(-e, e, cm.b), fr0) * (1. - bunk) * ss(.05, .45, i.wp.y);
   // natural ground: rough grass, marsh mud and cordgrass, sand with a ragged edge
   var alb = mix(vec3f(.040, .066, .022), vec3f(.080, .094, .032), sat(B.a * 1.3 - .15)) * (.75 + .5 * A.b);
   alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g);
@@ -215,7 +214,7 @@ const HD = vec2f(${HDX.toFixed(4)}, ${HDZ.toFixed(4)});
   alb = mix(alb, sandc, sd);
   alb *= mix(.7 + .6 * hgt, .8 + .4 * hgt, sd) * mix(1., .6 + .8 * F.b, fk);
   // mown turf: broad stripes on the apron and the tee, a fine cross cut on the green
-  let ac = dot(p, vec2f(-HD.y, HD.x)); let al = dot(p, HD);
+  let HD = g.hole.zw; let ac = dot(p, vec2f(-HD.y, HD.x)); let al = dot(p, HD);
   let s1 = ss(-.25, .25, sin(ac * 1.2566)) * 2. - 1.;
   let s2 = (ss(-.3, .3, sin((ac + al) * 1.11)) + ss(-.3, .3, sin((ac - al) * 1.11))) - 1.;
   let tex = .88 + .24 * C.b;
@@ -486,7 +485,8 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   let gm = textureSampleLevel(tM, sC, q / 480. + .5, 0.); ex = gm.a;
   ph = textureSampleLevel(tD, sR, q * .0045, 0.).a * 11.;
   let lv = lvl(ex, ph);
-  let dep = lv - textureSampleLevel(tC, sC, q / 480. + .5, 0.).r;
+  // (past the edge of the map the sea only gets deeper)
+  let dep = lv - textureSampleLevel(tC, sC, q / 480. + .5, 0.).r + max(max(abs(q.x), abs(q.y)) - 236., 0.) * .2;
   if (dep <= 0.) { discard; }
   let wp = vec3f(q.x, lv, q.y);
   // ripples: the open sea is ruffled by the wind, sheltered water barely stirs

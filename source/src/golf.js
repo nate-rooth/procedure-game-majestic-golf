@@ -12,8 +12,7 @@ const PUTTER = CLUBS.length - 1;
 // share of the swing that reaches the ball, and how far a shot can stray (radians)
 const L_E = [0.22, 0.38, 0.36, 0.32, 0.05, 0.07, 0.08, 0], L_F = [0.5, 0.7, 0.66, 0.62, 0.2, 0.25, 0.25, 0], L_D = [3.6, 1.45, 1.1, 0.62, 6.5, 5.5, 7.5, 9];
 const L_P = [0.88, 1, 1, 1, 0.8, 0.82, 0.62, 1], L_S = [0.022, 0.009, 0.009, 0.004, 0.03, 0.026, 0.045, 0];
-const WSPD = 2.7;                         // the breeze, m/s (about 6 mph)
-const WX = T.wind[0] * WSPD, WZ = T.wind[1] * WSPD;
+let WX = 0, WZ = 0;                       // the breeze on this hole, m/s
 // ball: 0-2 position, 3-5 velocity, 6 state (0 at rest, 1 in the air, 2 rolling), 7 lift, 8 time since struck
 const B = new Float64Array(10), SB = new Float64Array(10);
 let bounceV = 0;                          // how hard the last bounce was (for its sound)
@@ -56,7 +55,7 @@ function ballStep(S, dt) {
     if (sp > 1e-5) { ax -= dec * S[3] / sp; az -= dec * S[5] / sp; }
     S[3] += ax * dt; S[5] += az * dt; S[0] += S[3] * dt; S[2] += S[5] * dt; S[1] = gh(S[0], S[2]) + BR;
     // the cup takes a ball that is not going too fast; a fast one lips out
-    if (pd < 0.07) { if (sp < 1.9) { S[6] = 0; return 3; } S[3] *= 0.985; S[5] *= 0.985; }
+    if (pd < 0.07 && !noCup) { if (sp < 1.9) { S[6] = 0; return 3; } S[3] *= 0.985; S[5] *= 0.985; }
   }
   return 0;
 }
@@ -72,13 +71,20 @@ function launch(S, x, y, z, c, power, yaw, lie, pmax) {
 function simShot(c, power, yaw, pmax) {
   launch(SB, B[0], B[1], B[2], c, power, yaw, lieNow, pmax);
   // (a ball that drops counts as having gone the distance, so the mark is the gentlest swing that gets there)
-  for (let i = 0; i < 6000; i++) { const e = ballStep(SB, 1 / 120); if (e === 3) return pinD + 0.01; if (e > 1) break; }
+  simWet = false;
+  for (let i = 0; i < 6000; i++) { const e = ballStep(SB, 1 / 120); if (e === 3) return tgtD + 0.01; if (e === 2) simWet = true; if (e > 1) break; }
   return hypot(SB[0] - B[0], SB[2] - B[2]);
 }
 
 // ---------------------------------------------------------------- state
 // mode: 0 wandering (the game leaves the camera alone), 1 at the ball, 2 watching a shot, 3 holed out
 let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aimYaw = 0, charge = -1, pRef = 1, pMaxPutt = 4, holed = false;
+// what the shot at hand is played to: the pin, or on a long hole a spot on the fairway (tgtD metres away)
+let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false;
+// the round: strokes taken on each hole (0 = not played yet); kept between visits
+let ROUND = new Array(HOLES.length).fill(0);
+try { const r = JSON.parse(localStorage.majesticgolfRound || '0'); if (r && r.s.length === HOLES.length) ROUND = r.s.map((v) => v | 0); } catch {}
+const saveRound = () => keep('majesticgolfRound', JSON.stringify({ h: HN, s: ROUND }));
 let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, trT = 0, fade = 0, landed = false, penalty = false;
 const FROM = new Float64Array(3), SHD = new Float64Array(2);
 const ARC = new Float32Array(400 * 3), TRL = new Float32Array(256 * 3);
@@ -87,7 +93,7 @@ const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
 const SFX = new Float32Array(32); let sfxN = 0;
 const sfx = (k, v) => { if (sfxN < 16) { SFX[sfxN * 2] = k; SFX[sfxN * 2 + 1] = v; sfxN++; } };
-const hEl = { k: $('hk'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pt: $('pt'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), sr: $('sr'), sd: $('sd') };
+const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pt: $('pt'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
 const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'flight', 'done'][m]; };
 
 function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
@@ -100,42 +106,70 @@ function glideTo(x, y, z, yaw, pit, dur) {
   GL[0] = F[CX]; GL[1] = F[CY]; GL[2] = F[CZ]; GL[3] = F[YAW]; GL[4] = F[PIT];
   GL[6] = x; GL[7] = y; GL[8] = z; GL[9] = GL[3] + (yaw - GL[3] - round((yaw - GL[3]) / TAU) * TAU); GL[10] = pit; glT = 0; glD = dur;
 }
-// the club for the shot at hand: the putter on the green, else the shortest club that reaches the pin
+// the club for the shot at hand: the putter on the green, else the shortest club that reaches the target
 function pickClub() {
-  lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   if (lieNow === 3 || (lieNow === 2 && pinD < 14)) return PUTTER;
-  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= pinD) c = i;
+  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD) c = i;
   return c;
 }
-// the swing that would stop the ball at the pin's distance (shown as the mark on the power bar)
+// the swing that would stop the ball at the target's distance (shown as the mark on the power bar)
 function setRef() {
-  lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   pMaxPutt = clamp(sqrt(2 * L_D[lieNow] * (pinD * 1.6 + 2.5)), 1.5, 11);
-  const yaw = atan2(PIN[0] - B[0], -(PIN[1] - B[2]));
+  const yaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
+  // a putt is paced to roll a little past the hole, as if the cup were not there: one that dies at the lip turns away
+  const need = club === PUTTER ? tgtD + 0.45 : tgtD; noCup = club === PUTTER;
   let lo = 0.04, hi = 1;
-  if (simShot(club, 1, yaw, pMaxPutt) < pinD) lo = 1;
-  else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw, pMaxPutt) < pinD) lo = m; else hi = m; }
-  pRef = lo; arcDirty = true;
+  if (simShot(club, 1, yaw, pMaxPutt) < need) lo = 1;
+  else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw, pMaxPutt) < need) lo = m; else hi = m; }
+  noCup = false; pRef = lo; arcDirty = true;
   hEl.pt.style.left = pRef * 100 + '%';
 }
 function setClub(c) { club = clamp(c, 0, PUTTER); setRef(); hudText(); }
-// stand behind the ball, facing the pin (gliding there from wherever the camera is)
+// Sizes up the shot: the pin if it is in reach. If not, the spot a good drive would reach along the line of play,
+// brought back until the ball would come to rest there on dry land. Then the club and the swing for it.
+function caddie() {
+  lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
+  const reach = CLUBS[0][4] / YD * L_P[lieNow] * 0.95, s0 = alongOf(B[0], B[2]), tot = APL[APL.length - 1];
+  tgtX = PIN[0]; tgtZ = PIN[1]; tgtD = pinD;
+  if (pinD <= reach) { club = pickClub(); setRef(); return; }
+  for (let r = reach; r > 50; r -= 16) {
+    alongAt(min(s0 + r, tot)); tgtX = P2[0]; tgtZ = P2[1]; tgtD = hypot(tgtX - B[0], tgtZ - B[2]);
+    club = pickClub(); setRef();
+    simShot(club, pRef, atan2(tgtX - B[0], -(tgtZ - B[2])), pMaxPutt);
+    if (!simWet && gh(tgtX, tgtZ) > 0.5 && wdist(tgtX, tgtZ) > 13 && wdist(SB[0], SB[2]) > 8) break;
+  }
+}
+// stand behind the ball, facing the shot (gliding there from wherever the camera is)
 function toBall(dur = 0.9) {
-  if (holed) return;
-  club = pickClub(); setRef();
-  aimYaw = atan2(PIN[0] - B[0], -(PIN[1] - B[2]));
+  if (holed) { showCard(); return; }
+  caddie();
+  aimYaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
   addressPose(aimYaw);
   glideTo(GL[6], GL[7], GL[8], aimYaw, club === PUTTER ? -0.3 : -0.1, dur);
   fly = true; onG = false; charge = -1; setMode(1); hudText();
 }
+// start the hole again from its tee
 function golfReset() {
   strokes = 0; holed = false; penalty = false; trN = 0; fade = 0;
   placeBall(TEE[0], TEE[1]);
   started = true; body.classList.remove('won');
   toBall(1.6);
 }
+// a hole has just been built: its wind, its name on the display, the ball on its tee
+function golfHole() {
+  WX = HO.wind[0] * HO.wind[2]; WZ = HO.wind[1] * HO.wind[2];
+  const yd = round(hypot(PIN[0] - TEE[0], PIN[1] - TEE[1]) * YD);
+  hEl.n.textContent = `Hole ${HN + 1} · Par ${PAR} · ${HO.name}`;
+  hEl.u.textContent = `Sea Oats Island · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
+  hEl.wt.textContent = round(HO.wind[2] * 2.237) + ' mph';
+  strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; charge = -1; glT = 1; started = true;
+  placeBall(TEE[0], TEE[1]); lieNow = 1; pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
+  body.classList.remove('won'); setMode(0); hudText();
+  document.querySelectorAll('#hp button').forEach((b, i) => b.classList.toggle('on', i === HN));
+  saveRound();
+}
 // leave the ball where it lies and go for a walk (or a flight)
-function golfRoam() { if (gMode === 1 || gMode === 3) { charge = -1; glT = 1; setMode(0); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
+function golfRoam() { if (gMode === 1 || gMode === 3) { charge = -1; glT = 1; setMode(0); body.classList.remove('won'); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
 const golfBusy = () => gMode === 2;
 
 // ---------------------------------------------------------------- the swing
@@ -155,13 +189,44 @@ function swingEnd() {
 }
 const SCORES = ['Albatross', 'Eagle', 'Birdie', 'Par', 'Bogey', 'Double bogey', 'Triple bogey'];
 function holeOut() {
-  holed = true; setMode(3); B[1] = gh(PIN[0], PIN[1]) - 0.06; B[0] = PIN[0]; B[2] = PIN[1];
+  holed = true; B[1] = gh(PIN[0], PIN[1]) - 0.06; B[0] = PIN[0]; B[2] = PIN[1];
+  ROUND[HN] = strokes; saveRound();
+  showCard();
+}
+// the card: how the hole went, the round so far, and the way on
+const relPar = (d) => (d === 0 ? 'level par' : (d > 0 ? d + ' over' : -d + ' under') + ' par');
+function showCard() {
   const d = strokes - PAR;
   hEl.sr.textContent = strokes === 1 ? 'Hole in one!' : d + 3 < SCORES.length ? SCORES[d + 3] : d + ' over par';
-  hEl.sd.textContent = strokes + (strokes === 1 ? ' stroke' : ' strokes') + ' on a par ' + PAR;
-  body.classList.add('won'); hudText();
+  let tot = 0, par = 0, n = 0; hEl.st.textContent = '';
+  HOLES.forEach((h, i) => {
+    const s = ROUND[i], c = document.createElement('i'), a = document.createElement('b'), b = document.createElement('span');
+    if (s) { tot += s; par += h.par; n++; }
+    a.textContent = i + 1; b.textContent = s || '·'; c.className = (i === HN ? 'cur ' : '') + (s ? (s < h.par ? 'under' : s > h.par ? 'over' : 'even') : '');
+    c.append(a, b); hEl.st.append(c);
+  });
+  const done = n === HOLES.length;
+  hEl.sd.textContent = `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'} on a par ${PAR} · ${done ? 'Round' : 'Through ' + n}: ${tot}, ${relPar(tot - par)}`;
+  hEl.sa.textContent = done ? 'New round' : 'Next hole';
+  setMode(3); body.classList.add('won'); hudText();
   // the card has buttons: give the mouse back
   document.exitPointerLock?.();
+}
+// on from the card: the next hole not yet played, or after the last one a new round from the first
+function nextHole() {
+  if (ROUND.every((s) => s)) { ROUND.fill(0); loadHole(0, 1); return; }
+  let n = (HN + 1) % HOLES.length; while (ROUND[n]) n = (n + 1) % HOLES.length;
+  loadHole(n, 1);
+}
+// builds hole n behind the loading bar, then steps onto its tee (play) or leaves you to look around
+async function loadHole(n, play) {
+  if (loading) return;
+  loading = true; release(); body.className = 'l'; loaded = 0;
+  await buildHole(n);
+  goPose(0); F[EXA] = 1; tick(0); render(); await Q.onSubmittedWorkDone();
+  loading = false; ui(false);
+  if (play) { golfReset(); bGo.textContent = 'Resume'; } else { fly = false; onG = true; }
+  note(`Hole ${HN + 1} · ${HO.name} · Par ${PAR}`);
 }
 
 // ---------------------------------------------------------------- per frame

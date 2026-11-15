@@ -1,12 +1,12 @@
 // ============================================================================
-// terrain: a barrier island with one golf hole on it (load-time), and ground queries (any time)
+// terrain: a barrier island with a golf hole on it (built for each hole), and ground queries (any time)
 // ============================================================================
-// The island lies along X. The ocean is on the +Z side: beach, then a ridge of dunes. Behind the dunes runs the
-// hole, from a tee on an old back dune to a green tucked in behind the foredune. On the -Z side the land falls
-// to a salt marsh cut by tidal creeks, and beyond it a river. All water stands at sea level.
+// The island lies along X. The ocean is on the +Z side: beach, then a ridge of dunes. Behind the dunes is the
+// upland the hole is played over. On the -Z side the land falls to a salt marsh cut by tidal creeks, and beyond it
+// a river. All water stands at sea level. What is particular to a hole comes from its entry in HOLES.
 const HW = 240, GN = 641, GS = 0.75;   // half width of the world in metres, grid points per side, grid spacing
 const CELLS = 20, CELLW = 24;           // culling grid over XZ (one cell = 32 x 32 grid squares)
-const SEA = 0;                          // the level of the sea, the lagoon and the creeks
+const SEA = 0;                          // the level of the sea, the lagoons and the creeks
 const HGT = new Float32Array(GN * GN);  // ground height
 const WDS = new Float32Array(GN * GN);  // distance to the water's edge in metres (0 in the water), at most 30
 const FM = 512;                         // field maps over the world: natural sand, marsh, how open to the sea
@@ -28,21 +28,51 @@ const wdist = (x, z) => WDS[gidx(x, z)];
 // steepness: 1 on flat ground, less on slopes
 const flat = (x, z) => { const dx = gh(x + 0.8, z) - gh(x - 0.8, z), dz = gh(x, z + 0.8) - gh(x, z - 0.8); return 1.6 / hypot(dx, 1.6, dz); };
 
-// ---------------------------------------------------------------- the hole
-const PAR = 3, TEE = [-80, -6], GRN = [72, 26], PIN = [74.5, 23.5];
-const HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]), HDX = (GRN[0] - TEE[0]) / HLEN, HDZ = (GRN[1] - TEE[1]) / HLEN;
-const BUNK = [[55, 15, 5.5, 0.4], [77, 45.5, 5, 2.1], [91, 20, 4.5, 4.0]]; // x, z, radius, shape
-const LAG = [0, -16, 32, 18];                                              // the lagoon: x, z, radii
-const sdSeg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return hypot(x - ax - dx * t, z - az - dz * t); };
-// signed distances in metres (> 0 inside) to the green, to the mown turf (apron and tee box) and to the bunkers
-const sdGreen = (x, z) => { const dx = x - GRN[0], dz = z - GRN[1], a = atan2(dz, dx); return 11.5 * (1 + 0.15 * cos(2 * a + 0.6) + 0.08 * cos(3 * a + 2)) - hypot(dx, dz); };
-const sdTee = (x, z) => { const lx = (x - TEE[0]) * HDX + (z - TEE[1]) * HDZ, lz = (z - TEE[1]) * HDX - (x - TEE[0]) * HDZ, qx = abs(lx) - 4.2, qz = abs(lz) - 2.6; return 1.2 - hypot(max(qx, 0), max(qz, 0)) - min(max(qx, qz), 0); };
-const sdApron = (x, z) => 10 + 2.2 * sin(x * 0.21 + z * 0.13) - sdSeg(x, z, 36, 17, 60, 23.5);
-const sdMown = (x, z) => max(sdApron(x, z), sdTee(x, z));
-const sdBunk = (x, z) => { let d = -1e9; for (const b of BUNK) { const dx = x - b[0], dz = z - b[1], a = atan2(dz, dx); d = max(d, b[2] * (1 + 0.18 * cos(3 * a + b[3]) + 0.07 * cos(5 * a + b[3] * 2)) - hypot(dx, dz)); } return d; };
-const lagQ = (x, z) => { const dx = x - LAG[0], dz = z - LAG[1], lx = dx * 0.993 - dz * 0.12, lz = dz * 0.993 + dx * 0.12; return hypot(lx / LAG[2], lz / LAG[3]); };
-// the height the green is built to: tilted towards the front left, with a soft swell across it
-const greenH = (x, z) => 4.3 + 0.016 * (x - GRN[0]) + 0.012 * (z - GRN[1]) + 0.09 * sin((x - GRN[0]) * 0.23 + 1) * cos((z - GRN[1]) * 0.19 + 0.4);
+// ---------------------------------------------------------------- the hole being played
+// HO is its entry in HOLES with the defaults filled in. TEE, GRN and PIN are [x, z]; (HDX, HDZ) points from tee to
+// green and (TDX, TDZ) the way the tee faces; AP is the line of play: tee, the fairway's turns, green.
+let HO = null, HN = 0, PAR = 3, TEE = [0, 0], GRN = [0, 0], PIN = [0, 0], HLEN = 1, HDX = 1, HDZ = 0, TDX = 1, TDZ = 0, AP = [], APL = [];
+function setHole(n) {
+  HN = n; const h = HOLES[n];
+  HO = { ...HDEF, ...h, shore: { ...HDEF.shore, ...h.shore }, dune: { ...HDEF.dune, ...h.dune }, trees: { ...HDEF.trees, ...h.trees } };
+  PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = HO.pin;
+  HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]); HDX = (GRN[0] - TEE[0]) / HLEN; HDZ = (GRN[1] - TEE[1]) / HLEN;
+  AP = [TEE, ...(PAR > 3 ? HO.fair : []), GRN];
+  const l = hypot(AP[1][0] - TEE[0], AP[1][1] - TEE[1]); TDX = (AP[1][0] - TEE[0]) / l; TDZ = (AP[1][1] - TEE[1]) / l;
+  APL = [0]; for (let i = 1; i < AP.length; i++) APL.push(APL[i - 1] + hypot(AP[i][0] - AP[i - 1][0], AP[i][1] - AP[i - 1][1]));
+  reseed(HO.seed);
+}
+// the point `s` metres along the line of play, into P2 (x, z); and how far along it the point nearest to (x, z) is
+const P2 = new Float64Array(2);
+function alongAt(s) {
+  let i = 1; while (i < AP.length - 1 && APL[i] < s) i++;
+  const t = clamp((s - APL[i - 1]) / (APL[i] - APL[i - 1]), 0, 1); P2[0] = mix(AP[i - 1][0], AP[i][0], t); P2[1] = mix(AP[i - 1][1], AP[i][1], t);
+}
+function alongOf(x, z) {
+  let best = 1e9, s = 0;
+  for (let i = 1; i < AP.length; i++) { const a = AP[i - 1], b = AP[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; s = mix(APL[i - 1], APL[i], t); } }
+  return s;
+}
+const sdSeg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz + 1e-9), 0, 1); return hypot(x - ax - dx * t, z - az - dz * t); };
+// signed distances in metres (> 0 inside) to the green, to the mown turf (fairway and tee box) and to the bunkers
+const sdGreen = (x, z) => { const g = HO.green, dx = x - GRN[0], dz = z - GRN[1], a = atan2(dz, dx); return g.r * (1 + g.s[0] * cos(2 * a + g.s[1]) + g.s[2] * cos(3 * a + g.s[3])) - hypot(dx, dz); };
+const sdTee = (x, z) => { const lx = (x - TEE[0]) * TDX + (z - TEE[1]) * TDZ, lz = (z - TEE[1]) * TDX - (x - TEE[0]) * TDZ, qx = abs(lx) - 4.2, qz = abs(lz) - 2.6; return 1.2 - hypot(max(qx, 0), max(qz, 0)) - min(max(qx, qz), 0); };
+const sdFair = (x, z) => {
+  let d = -1e9; const F = HO.fair, wob = sin(x * 0.21 + z * 0.13);
+  for (let i = 0; i < F.length - 1; i++) { const a = F[i], b = F[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), w = mix(a[2], b[2], t); d = max(d, w + 0.22 * w * wob - hypot(x - a[0] - dx * t, z - a[1] - dz * t)); }
+  return d;
+};
+const sdMown = (x, z) => max(sdFair(x, z), sdTee(x, z));
+const sdBunk = (x, z) => { let d = -1e9; for (const b of HO.bunk) { const dx = x - b[0], dz = z - b[1], a = atan2(dz, dx); d = max(d, b[2] * (1 + 0.18 * cos(3 * a + b[3]) + 0.07 * cos(5 * a + b[3] * 2)) - hypot(dx, dz)); } return d; };
+// how far into a lagoon (x, z) is: < 1 inside, 1 at its bank
+const lagQ = (x, z) => { let q = 1e9; for (const l of HO.lag) { const dx = x - l[0], dz = z - l[1], c = cos(l[4]), s = sin(l[4]); q = min(q, hypot((dx * c - dz * s) / l[2], (dz * c + dx * s) / l[3])); } return q; };
+// the height the green is built to: tilted, with soft swells across it, and on some a step between two levels
+const greenH = (x, z) => {
+  const g = HO.green, dx = x - GRN[0], dz = z - GRN[1], u = g.und;
+  let h = g.h + g.tilt[0] * dx + g.tilt[1] * dz + u[0] * sin(dx * u[1] + u[3]) * cos(dz * u[2] + u[4]);
+  if (g.tier) h += g.tier[1] * (sstep(-3.2, 3.2, dx * cos(g.tier[0]) + dz * sin(g.tier[0]) - g.tier[2]) - 0.5);
+  return h;
+};
 // what a ball lies on: 0 rough, 1 fairway or tee, 2 fringe, 3 green, 4 bunker, 5 sand, 6 marsh, 7 water
 const LIES = ['Rough', 'Fairway', 'Fringe', 'Green', 'Bunker', 'Sand', 'Marsh', 'Water'];
 const surfAt = (x, z) => {
@@ -55,54 +85,60 @@ const surfAt = (x, z) => {
 
 function genTerrain() {
   rseed(1);
-  const sunAz = 0.62;                                  // the sun stands over the sea, ahead and to the right of the tee
-  const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
-  const zs = (x) => 102 + 7 * sin(x * 0.011 + 0.6) - 0.00085 * x * x;   // the ocean shoreline
-  const zn = (x) => -128 + 12 * sin(x * 0.013 + 2.1) + 0.0011 * x * x;  // the river shoreline
+  const S = HO.shore, smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+  // the ocean shoreline (with any coves the sea has cut into it) and the river shoreline
+  const zs = (x) => { let z = S.z0 + S.a * sin(x * S.f + S.p) - S.c * x * x; for (const c of HO.coves) z -= c[2] * exp(-pow((x - c[0]) / c[1], 4)); return z; };
+  const zn = (x) => S.n0 + S.na * sin(x * S.nf + S.np) + S.nc * x * x;
   // where (x, z) lies on the island: dO / dR = metres inland from the ocean / river shore, io / im = 0 on the beach /
-  // in the marsh rising to 1 on the upland, h = ground height before the hole is built
-  const Z = { dO: 0, dR: 0, io: 0, im: 0, h: 0, dune: 0 };
+  // in the marsh rising to 1 on the upland, up = the height of the upland there, h = ground height before the hole
+  const Z = { dO: 0, dR: 0, io: 0, im: 0, h: 0, dune: 0, up: 0 }, cov = HO.coves.length > 0;
   const zone = (x, z) => {
-    const xe = 212 + 16 * (fbm2(z * 0.01 + 5, 1.5, 2, 2) - 0.5) - abs(x);
-    const dO = smin(zs(x) - z + 6 * (fbm2(x * 0.02, z * 0.02, 2, 3) - 0.5), xe, 40);
+    const xe = (S.xe + 16 * (fbm2(z * 0.01 + 5, 1.5, 2, 2) - 0.5) - abs(x)) * S.ek;
+    // metres inland from the ocean shore: straight across, or where a cove bends the shore, to its nearest point
+    let ds = zs(x) - z;
+    if (cov) { let m = 1e9, xb = x; for (let k = -8; k <= 8; k++) { const xk = x + k * 8, d = hypot(x - xk, z - zs(xk)); if (d < m) { m = d; xb = xk; } }
+      for (let k = -7; k <= 7; k++) { const xk = xb + k; m = min(m, hypot(x - xk, z - zs(xk))); } ds = ds < 0 ? -m : m; }
+    // round a cove the beach and the dunes are drawn in tight, so the land comes close to the water
+    let cm = 1; for (const c of HO.coves) cm += (c[3] - 1) * exp(-(pow(x - c[0], 2) + pow(z - (S.z0 - c[2] * 0.55), 2)) / pow(max(c[1], c[2] * 0.6) * 1.25, 2));
+    const dO = smin((ds + 6 * (fbm2(x * 0.02, z * 0.02, 2, 3) - 0.5)) * cm, xe, 40);
     const dR = smin(z - zn(x) + 14 * (fbm2(x * 0.015 + 9, z * 0.015, 3, 4) - 0.5), xe + 12, 40);
     const io = sstep(38, 78, dO), im = sstep(56, 90, dR + 26 * (fbm2(x * 0.02 + 3, z * 0.02 + 8, 3, 5) - 0.5));
     const up = 2.4 + 2.4 * (fbm2(x * 0.011, z * 0.011, 3, 6) - 0.5) + 0.7 * (fbm2(x * 0.045, z * 0.045, 3, 7) - 0.5);
     const mk = sstep(0, 4, dR), marsh = dR < 0 ? max(-9, 0.07 * dR - 0.0006 * dR * dR) : (0.34 + 0.14 * (fbm2(x * 0.08, z * 0.08, 2, 8) - 0.5)) * mk;
-    const beach = dO < 0 ? max(-9, 0.05 * dO - 0.0005 * dO * dO) : 1.75 * (1 - exp(-dO / 30));
-    // the foredune: a ridge behind the beach, lower beside the green so the sea shows from there
+    // the foredune: a ridge behind the beach, lower in places so the sea shows from the hole
     const t = dO - 58 - 14 * (fbm2(x * 0.012 + 20, 0.5, 2, 9) - 0.5);
-    const hd = (2.4 + 3.6 * fbm2(x * 0.016 + 40, z * 0.004, 3, 10)) * (1 - 0.72 * exp(-pow((x - 80) / 40, 2)));
+    let hd = (2.4 + 3.6 * fbm2(x * 0.016 + 40, z * 0.004, 3, 10)) * HO.dune.k; for (const w of HO.dune.win) hd *= 1 - w[2] * exp(-pow((x - w[0]) / w[1], 2));
     const dune = hd * exp(-t * t / (t < 0 ? 121 : 289)) * (0.7 + 0.6 * fbm2(x * 0.06, z * 0.06, 3, 11))
       + 1.5 * fbm2(x * 0.03 + 7, z * 0.03, 2, 12) * exp(-pow((dO - 94) / 14, 2));
-    Z.dO = dO; Z.dR = dR; Z.io = io; Z.im = im; Z.dune = dune;
-    Z.h = mix(beach, mix(marsh, up, im), io) + dune;
+    Z.dO = dO; Z.dR = dR; Z.io = io; Z.im = im; Z.dune = dune; Z.up = up;
+    // (at the island's ends the beach wraps round to the river side and stops there)
+    const be = smin(dO, dR + 8, 20), bh = be < 0 ? max(-9, 0.05 * be - 0.0005 * be * be) : 1.75 * (1 - exp(-be / 30));
+    Z.h = mix(bh, mix(marsh, up, im), io) + dune * sstep(-5, 30, dR);
     return Z;
   };
-  for (let j = 0, i = 0; j < GN; j++) for (let k = 0; k < GN; k++, i++) HGT[i] = zone(k * GS - HW, j * GS - HW).h;
-
-  // --- sandy waste between tee and green: low hummocks
-  const waste = (x, z) => sstep(-3, 2, 19 + 10 * (fbm2(x * 0.06, z * 0.06, 2, 15) - 0.5) - sdSeg(x, z, -52, 0, 26, 14)) * sstep(1.0, 1.3, lagQ(x, z));
-  // --- hammocks: low rises in the marsh where trees stand
-  const HAM = [[62, -88, 13], [-118, -92, 15], [150, -66, 11]];
   const eachPt = (f) => { for (let j = 0, o = 0; j < GN; j++) for (let k = 0; k < GN; k++, o++) f(k * GS - HW, j * GS - HW, o); };
+  // --- sandy waste: low hummocks. Mounds are extra dunes, hollows are scooped out of the sand
+  const waste = (x, z) => { let w = 0; for (const a of HO.waste) w = max(w, sstep(-3, 2, a[4] + 10 * (fbm2(x * 0.06, z * 0.06, 2, 15) - 0.5) - sdSeg(x, z, a[0], a[1], a[2], a[3]))); return w * sstep(1.0, 1.3, lagQ(x, z)); };
+  const mound = (x, z) => { let w = 0; for (const m of HO.mounds) w = max(w, sstep(m[2] * 1.15, m[2] * 0.3, hypot(x - m[0], z - m[1]))); return w; };
+  const gFront = greenH(GRN[0], GRN[1]) - 0.25;
   eachPt((x, z, o) => {
-    const w = waste(x, z); if (w > 0) HGT[o] += w * 0.9 * (fbm2(x * 0.09, z * 0.09, 3, 16) - 0.42);
-    for (const c of HAM) { const d = hypot(x - c[0], z - c[1]) + 6 * (fbm2(x * 0.07, z * 0.07, 2, 18) - 0.5); if (d < c[2] + 12) HGT[o] = max(HGT[o], mix(HGT[o], 1.5 + 0.5 * fbm2(x * 0.1, z * 0.1, 2, 19), sstep(c[2] + 9, c[2] - 3, d))); }
+    const zo = zone(x, z); let h = zo.h;
+    const w = waste(x, z); if (w > 0) h += w * 0.9 * (fbm2(x * 0.09, z * 0.09, 3, 16) - 0.42);
+    for (const m of HO.hollows) { const d = hypot(x - m[0], z - m[1]) + 8 * (fbm2(x * 0.05, z * 0.05, 2, 24) - 0.5); if (d < m[2] * 1.3) h = mix(h, min(h, m[3] + 0.5 * fbm2(x * 0.1, z * 0.1, 2, 25)), sstep(m[2] * 1.3, m[2] * 0.4, d)); }
+    for (const m of HO.mounds) { const d = hypot(x - m[0], z - m[1]) + 7 * (fbm2(x * 0.06 + 2, z * 0.06, 3, 23) - 0.5); if (d < m[2] * 1.3) h = max(h, mix(h, m[3] * (0.85 + 0.3 * fbm2(x * 0.08, z * 0.08, 2, 26)), sstep(m[2] * 1.3, m[2] * 0.2, d))); }
+    for (const c of HO.ham) { const d = hypot(x - c[0], z - c[1]) + 6 * (fbm2(x * 0.07, z * 0.07, 2, 18) - 0.5); if (d < c[2] + 12) h = max(h, mix(h, 1.5 + 0.5 * fbm2(x * 0.1, z * 0.1, 2, 19), sstep(c[2] + 9, c[2] - 3, d))); }
+    // the fairway: the ground smoothed to the roll of the upland, climbing gently to the green
+    const f = sdFair(x, z); if (f > -8) h = mix(h, mix(max(zo.up, 1.5), gFront, sstep(46, 6, -sdGreen(x, z))), 0.8 * sstep(-8, 3, f));
+    HGT[o] = h;
   });
 
-  // --- tidal creeks wind through the marsh to the river; the first one drains the lagoon
+  // --- tidal creeks wind down to the river
   const creeks = [];
-  const creek = (x, z, a0, len, w0, w1, ph) => {
-    const P = [], n = Math.ceil(len / 3);
-    for (let i = 0; i <= n; i++) { P.push([x, z, mix(w0, w1, i / n)]); const a = a0 + 0.95 * sin(i * 0.23 + ph) + 0.45 * sin(i * 0.091 + ph * 2); x += cos(a) * 3; z += sin(a) * 3; }
+  for (const c of HO.creeks) {
+    const P = [], n = Math.ceil(c[3] / 3); let x = c[0], z = c[1];
+    for (let i = 0; i <= n; i++) { P.push([x, z, mix(c[4], c[5], i / n)]); const a = c[2] + (0.95 * sin(i * 0.23 + c[6]) + 0.45 * sin(i * 0.091 + c[6] * 2)) * c[7]; x += cos(a) * 3; z += sin(a) * 3; }
     creeks.push(P);
-  };
-  creek(-2, -31, -PI / 2 - 0.15, 118, 2.4, 6, 0.4);
-  creek(-138, -66, -PI / 2 + 0.45, 78, 1.2, 4.5, 7);
-  creek(92, -70, -PI / 2 - 0.35, 72, 1.2, 4.5, 13);
-  creek(-56, -76, -PI / 2 - 0.5, 60, 1.0, 3.5, 21);
-  creek(30, -78, -PI / 2 + 0.3, 56, 1.0, 3.5, 4);
+  }
   for (const P of creeks) for (let i = 0; i < P.length - 1; i++) {
     const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], BAND = 12;
     const k0 = max(0, floor((min(ax, bx) - BAND + HW) / GS)), k1 = min(GN - 1, floor((max(ax, bx) + BAND + HW) / GS) + 1);
@@ -110,23 +146,24 @@ function genTerrain() {
     for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
       const x = k * GS - HW, z = j * GS - HW, o = k + GN * j, dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
       const d = hypot(x - ax - dx * t, z - az - dz * t), w = mix(P[i][2], P[i + 1][2], t);
-      // a channel with soft mud banks; where it leaves the lagoon it cuts a gully through higher ground
-      HGT[o] = min(HGT[o], mix(HGT[o], -0.95, sstep(w + 2.2 + max(HGT[o], 0) * 2.2, w * 0.45, d)));
+      // a channel with soft mud banks; through higher ground it cuts a gully
+      HGT[o] = min(HGT[o], mix(HGT[o], -0.95, sstep(w + 2.2 + min(max(HGT[o], 0), 4) * 2.2, w * 0.45, d)));
     }
   }
 
-  // --- the lagoon, the tee, the green and its bunkers
+  // --- the lagoons, the tee, the green and its bunkers
+  const tH = TEE[2], tR = 9 + max(tH - 2.4, 0) * 4.4;
   eachPt((x, z, o) => {
     let h = HGT[o];
-    const q = lagQ(x, z) + 0.3 * (fbm2(x * 0.05, z * 0.05, 2, 17) - 0.5);
-    if (q < 1.6) h = mix(h, min(h, q < 1 ? -1.7 * pow(1 - q * q, 0.7) - 0.06 : (q - 1) * 1.3 - 0.06), sstep(1.6, 0.95, q));
-    // the tee: the flattened top of an old dune
+    if (HO.lag.length) { const q = lagQ(x, z) + 0.3 * (fbm2(x * 0.05, z * 0.05, 2, 17) - 0.5); if (q < 1.6) h = mix(h, min(h, q < 1 ? -1.7 * pow(1 - q * q, 0.7) - 0.06 : (q - 1) * 1.3 - 0.06), sstep(1.6, 0.95, q)); }
+    // the tee: the flattened top of a dune
     const dt = hypot(x - TEE[0], z - TEE[1]);
-    if (dt < 40) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, 7.5, sstep(31, 7, dn) * (1 - 0.35 * sstep(7, 31, dn))); if (sdTee(x, z) > -1.5) h = mix(h, 7.5, sstep(-1.5, 0, sdTee(x, z))); }
-    // the apron climbs gently to the green; the green is a plateau with shoulders
-    const ap = sdApron(x, z); if (ap > -6) h = mix(h, 2.75 + 1.4 * sstep(38, 60, x), 0.75 * sstep(-6, 3, ap));
+    if (dt < tR + 10) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, tH, sstep(tR, 7, dn) * (1 - 0.35 * sstep(7, tR, dn))); const s = sdTee(x, z); if (s > -1.5) h = mix(h, tH, sstep(-1.5, 0, s)); }
+    // the green is a plateau with shoulders; bunkers are scooped out, with a lip
     const g = sdGreen(x, z); if (g > -11) h = mix(h, greenH(x, z), sstep(-11, 0.8, g));
     const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - 0.85 * sstep(-0.4, 2.8, b);
+    // beyond the island the sea bed falls away, so the edge of the world lies in deep water
+    const e = max(abs(x), abs(z)) - 220; if (e > 0) h = min(h, mix(h, -7, sstep(0, 16, e)));
     HGT[o] = h;
   });
 
@@ -138,13 +175,14 @@ function genTerrain() {
   for (let j = GN - 1; j >= 0; j--) for (let k = GN - 1; k >= 0; k--) { const o = k + GN * j; let d = WDS[o];
     if (k < GN - 1) d = min(d, WDS[o + 1] + D1); if (j < GN - 1) { d = min(d, WDS[o + GN] + D1); if (k < GN - 1) d = min(d, WDS[o + GN + 1] + D2); if (k > 0) d = min(d, WDS[o + GN - 1] + D2); } WDS[o] = min(d, 30); }
 
-  // --- field maps: natural sand (beach, dunes, the waste), marsh, and how open the water is to the sea
+  // --- field maps: natural sand (beach, dunes, waste, mounds), marsh, and how open the water is to the sea
   for (let j = 0, o = 0; j < FM; j++) for (let k = 0; k < FM; k++, o++) {
-    const x = (k + 0.5) / FM * 2 * HW - HW, z = (j + 0.5) / FM * 2 * HW - HW, zo = zone(x, z), h = gh(x, z);
-    const ham = HAM.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
-    const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, waste(x, z))) * (ham ? 0 : 1);
-    const s = max(1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), waste(x, z), 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
-    SANDF[o] = s * (1 - mar); MARF[o] = mar; EXPF[o] = sstep(30, 5, zo.dO);
+    const x = (k + 0.5) / FM * 2 * HW - HW, z = (j + 0.5) / FM * 2 * HW - HW, zo = zone(x, z), h = gh(x, z), wa = max(waste(x, z), mound(x, z));
+    const ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
+    const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
+    const s = max(1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
+    // (the river is sheltered near its bank and open water further out)
+    SANDF[o] = s * (1 - mar); MARF[o] = mar; EXPF[o] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
   }
 
   // --- course map (half floats): ground height, and the distances that draw the green, the mown turf and the bunkers
@@ -176,5 +214,5 @@ function genTerrain() {
       else { ib[n++] = a; ib[n++] = d; ib[n++] = b; ib[n++] = b; ib[n++] = d; ib[n++] = e; }
     }
   }
-  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks, HAM, sunAz, wind: [-0.447, -0.894] };
+  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks };
 }

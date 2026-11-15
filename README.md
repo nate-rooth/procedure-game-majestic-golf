@@ -1,9 +1,9 @@
 # Majestic Golf
 
-**A golf hole on a barrier island at golden hour, right in your browser. The scenery is the point; the golf is something to do while you are there.**
+**Nine holes on a barrier island at golden hour, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
-Hole 1 is a 172-yard par 3 in the spirit of the lowcountry ocean courses: a tee on an old back dune, a carry over sandy waste with a tidal lagoon to the left, and a raised green tucked in behind the foredune with the Atlantic beyond it.
-All of it is made by code as the page loads: no images, no 3D models, no sound files. The whole game is **one 113 KB HTML file**.
+The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 124 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -14,6 +14,27 @@ All of it is made by code as the page loads: no images, no 3D models, no sound f
 3. Wait a few seconds while the island is raised, then press **Tee off**.
 
 Nothing to install, and it works offline. It needs a browser with **WebGPU**. If you see *"This scene needs WebGPU"*, update your browser or switch to Chrome / Edge.
+
+## The course
+
+| # | Hole | Par | Yards | |
+|---|---|---|---|---|
+| 1 | Sea Oats | 3 | 172 | Over sandy waste to a green behind the dunes, a lagoon to the left |
+| 2 | Long Beach | 4 | 351 | Straight along the dune line, the ocean all the way down the right |
+| 3 | The Inlet | 3 | 149 | All carry over a tidal inlet to a green on two levels |
+| 4 | Marsh Bend | 4 | 349 | Bends towards the marsh; a creek to carry in front of the green |
+| 5 | Hammock | 4 | 288 | Short and tight through the live oaks, played away from the sun, to a rolling green |
+| 6 | Pelican Point | 3 | 173 | The green sits out on the tip of the island, sea on three sides |
+| 7 | The Creek | 5 | 486 | A double dogleg that crosses two creeks |
+| 8 | Dune Bowl | 3 | 136 | From a high dune over a sandy hollow to a heaving green among the dunes |
+| 9 | Homeward | 4 | 364 | Into the setting sun, with a lagoon to carry in front of the green |
+
+Par 33, 2,468 yards. The sun stands somewhere different on each hole and the wind changes.
+
+| | |
+|---|---|
+| ![The Inlet from its tee](screenshots/inlet.jpg) | ![The Inlet from above](screenshots/inlet-air.jpg) |
+| ![The green on Pelican Point](screenshots/point.jpg) | ![Homeward, into the sun](screenshots/homeward.jpg) |
 
 ## What's on the island
 
@@ -39,9 +60,13 @@ You stand behind the ball. **Where you look is where you aim.** A dashed arc sho
 
 **Hold Space and let go to swing.** The power bar fills in about a second and falls back; where you let go is the swing. The bright mark on the bar is the swing that would reach the pin, so let go as the bar meets the mark.
 
-After the shot the camera follows the ball down and then walks you to it. The right club is picked for you; change it if you like. On the green you get the putter and a line to the hole: the line shows your aim, not the break, so reading the slope is up to you.
+After the shot the camera follows the ball down and then walks you to it. The right club is picked for you; change it if you like. On a long hole the first aim is a spot on the fairway a good drive would reach, short of any water. On the green you get the putter and a line to the hole: the line shows your aim, not the break, so reading the slope is up to you.
 
 A ball in the water costs one stroke and is played again from where you hit it. There is no stroke limit and nothing to lose.
+
+When the ball drops, a card shows the hole and the round so far. **Next hole** walks you to the next tee (a few seconds while it is grown); **Stay a while** puts the card away so you can wander the hole you just played, and `G` brings it back. The menu has a button for each hole, so any of them can be played at any time. The round is remembered between visits.
+
+![The card after the last hole](screenshots/card.jpg)
 
 ## Controls
 
@@ -51,7 +76,7 @@ A ball in the water costs one stroke and is played again from where you hit it. 
 | Swing | Hold `Space` and let go (or hold the mouse button) |
 | Change club | `Q` longer, `E` shorter |
 | Walk away from the ball | `W` `A` `S` `D` or the arrow keys; `Shift` runs, `Space` jumps |
-| Back to the ball | `G` |
+| Back to the ball (or to the card, once you have holed out) | `G` |
 | Fly / walk | `F` switches between walking and a free-flying camera (`Q` / `E` down and up) |
 | Jump to a viewpoint | `1` to `6` (tee, green, beach, dunes, marsh, over the island) |
 | Restart the hole | `R` |
@@ -76,22 +101,23 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 ## How it works
 
-- **Terrain.** A height field built from the shape of a barrier island: distance from the ocean shore gives beach, then dune ridge; distance from the river shore gives marsh; layered noise fills in the rest. The tee, green, bunkers, lagoon and creeks are then cut into it.
+- **The holes.** Each hole is a short description in one table: where its shores lie, its tee, fairway, green, pin and bunkers, what water and sand it has, where the sun stands and how the wind blows. The land is grown from that and from the hole's own variation of the seed, so nothing about a hole is left to chance from one visit to the next.
+- **Terrain.** A height field built from the shape of a barrier island: distance from the ocean shore gives beach, then dune ridge; distance from the river shore gives marsh; layered noise fills in the rest. The tee, fairway, green, bunkers, lagoons and creeks are then cut into it.
 - **The course.** The green, fringe, mown turf and bunkers are stored as distances in a small texture, so their edges stay crisp at any range, and the same functions tell the ball what it is lying on.
 - **Water.** One sheet for the whole sea. Where the water stands and how deep it is are worked out per pixel from the ground height, which is how the waves run up the beach and the foam follows the shoaling bottom.
 - **Plants.** Each tree is first described as tubes and flat foliage cards, then baked at three levels of detail. Fronds, leaves and seed heads are not textures: the shape on each card is computed in the pixel shader.
 - **Light.** Shadows of the whole island are baked once into one shadow map. Sky, clouds, haze, sand and bark are all formulas.
 - **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill. The aiming arc and the mark on the power bar come from playing the shot through ahead of time.
-- **Drawing.** WebGPU directly. No game engine or 3D library is used. From the tee, a frame at High detail is about 200 draw calls and 1.7 million triangles.
+- **Drawing.** WebGPU directly. No game engine or 3D library is used. A frame at High detail is 50 to 200 draw calls and up to about 1.7 million triangles, depending on the hole.
 - **Sound** is synthesized live with the Web Audio API.
 
 ## How this was checked
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; a hole was played through by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); walking, flying and the viewpoints behave as described; the sound graph runs without errors.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors.
 
-What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
+What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
 ## Make it your own
 
@@ -105,11 +131,12 @@ npm run build
 
 `npm run build:readable` writes an unminified version instead. `npm run build:dev` writes a separate `dev.html` with a `DF` object on the page for scripts and the console (move the camera, step the world, place the ball, swing, grab a frame). `npm run build:artifact` writes `artifact.html`, the same page without its `<html>`, `<head>` and `<body>` tags, for viewers that wrap a page in their own.
 
-Address switches: `?lv=0` to `?lv=2` forces a detail level for one visit, `?seed=XXXXX` grows the land around the hole from another seed, and `?cap` draws into a texture instead of the page.
+Address switches: `?hole=1` to `?hole=9` opens on that hole, `?lv=0` to `?lv=2` forces a detail level for one visit, `?seed=XXXXX` grows the land around the holes from another seed, and `?cap` draws into a texture instead of the page.
 
 | File | What's inside |
 |---|---|
-| [`source/src/terrain.js`](source/src/terrain.js) | The island and the hole: shores, dunes, marsh, creeks, tee, green and bunkers. **Where a second hole would start.** |
+| [`source/src/holes.js`](source/src/holes.js) | The nine holes, each a few lines of numbers. **The place to start: change a hole or add one.** |
+| [`source/src/terrain.js`](source/src/terrain.js) | How a hole's numbers become land: shores, dunes, marsh, creeks, tee, fairway, green and bunkers |
 | [`source/src/flora.js`](source/src/flora.js) | How each tree and grass is grown, and where everything stands |
 | [`source/src/golf.js`](source/src/golf.js) | The ball, the clubs, the swing, the shot camera and the score |
 | [`source/src/shaders.js`](source/src/shaders.js) | The look: light, sky, clouds, sea, sand, turf, foliage (WGSL shader code) |
@@ -122,10 +149,10 @@ Address switches: `?lv=0` to `?lv=2` forces a detail level for one visit, `?seed
 
 Some easy first tweaks:
 
-- **Sun colour and height:** `SUNC` in `shaders.js`, `SUNEL` in `main.js`
+- **Sun colour:** `SUNC` in `shaders.js`
 - **Haze and brightness:** `FA` in `shaders.js`, `EXPO` and `RAYS` in `main.js`
-- **The breeze:** `WSPD` in `golf.js`, its direction in `terrain.js` (`wind`)
-- **Where the pin is:** `PIN` in `terrain.js`
+- **A hole's sun and breeze:** its `sun` and `wind` in `holes.js`
+- **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`) in `holes.js`
 - **How far each club goes:** the `CLUBS` table in `golf.js`
 - **How fast the green is:** the fourth number of `L_D` in `golf.js`
 

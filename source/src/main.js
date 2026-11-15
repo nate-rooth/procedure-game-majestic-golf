@@ -119,44 +119,12 @@ const pRB = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRB,
 const pRays = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRays, entryPoint: 'vs' }, fragment: { module: mRays, entryPoint: 'fs', targets: [{ format: HDR }] } });
 const pPost = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fs', targets: [{ format: FMT }] } });
 
-// ---------------------------------------------------------------- world generation
-await say('Raising the dunes…', 0.2, 1200);
+// ---------------------------------------------------------------- what every hole shares
+await say('Growing palmettos and live oaks…', 0.25, 1500);
 // marks a load in progress (quality.js); leaving the page before it ends is not a crash
 keep('majesticgolfLoad', 1);
 addEventListener('pagehide', () => keep('majesticgolfLoad', ''));
-const T = genTerrain();
-await say('Planting sea oats and palmettos…', 0.7, 2600);
-const Wd = growCoast(T);
-// ---------------------------------------------------------------- sun + shadow matrix
-// the sun stands low over the sea
-const SUNEL = 0.215, SUN = [cos(T.sunAz) * cos(SUNEL), sin(SUNEL), sin(T.sunAz) * cos(SUNEL)];
-{
-  const L = SUN, n = hypot(L[0], L[2]), lr = [L[2] / n, 0, -L[0] / n];
-  const lu = [L[1] * lr[2] - L[2] * lr[1], L[2] * lr[0] - L[0] * lr[2], L[0] * lr[1] - L[1] * lr[0]];
-  // box around the island as the sun sees it: R across; sea bed to treetops (-4 .. 40 m) up and along the light
-  const R = 258, se = sin(SUNEL), ce = cos(SUNEL), u0 = -4 * ce - R * se, u1 = 40 * ce + R * se, c2 = (u0 + u1) / 2, R2 = (u1 - u0) / 2, d0 = -R * ce - 4 * se - 2, d1 = R * ce + 40 * se + 2, m = UBS;
-  m[0] = lr[0] / R; m[4] = 0; m[8] = lr[2] / R; m[12] = 0;
-  m[1] = lu[0] / R2; m[5] = lu[1] / R2; m[9] = lu[2] / R2; m[13] = -c2 / R2;
-  m[2] = -L[0] / (d1 - d0); m[6] = -L[1] / (d1 - d0); m[10] = -L[2] / (d1 - d0); m[14] = d1 / (d1 - d0);
-  m[3] = 0; m[7] = 0; m[11] = 0; m[15] = 1;
-  for (let i = 0; i < 16; i++) { UBS[16 + i] = m[i]; UB[16 + i] = m[i]; }
-  for (let i = 0; i < 3; i++) { UB[48 + i] = UBS[48 + i] = SUN[i]; }
-  // a breeze off the sea; a little mist lies over the marsh
-  UB[64] = UBS[64] = T.wind[0]; UB[65] = UBS[65] = T.wind[1]; UB[66] = UBS[66] = 1;
-  UB[60] = SEA + 0.6; UB[61] = 1; UB[62] = ihash(1, 2, 3) * 60;
-  UB[68] = PIN[0]; UB[69] = PIN[1]; UB[73] = -100;
-  UBS[58] = 1;
-  Q.writeBuffer(uboS, 0, UBS);
-}
-
-await say('Calling the pelicans…', 0.86, 900);
-const BIRDS = makeBirds(T);
-
-// ---------------------------------------------------------------- geometry to the GPU
-await say('Letting the evening light in…', 0.95, 900);
-const vbTerrain = buf(new Uint8Array(T.vb), BU.VERTEX), ibTerrain = buf(T.ib, BU.INDEX);
-const TSTART = new Uint32Array(CELLS * CELLS + 1); for (let c = 0; c <= CELLS * CELLS; c++) TSTART[c] = c * T.quads;
-const TLO = T.lo, THI = T.hi;
+const MDL = makeModels();
 // all models share one vertex and one index buffer per kind; MS / MC[model * 3 + level] = index count, first index, base vertex
 const NM = MODELS.length, MS = new Uint32Array(NM * 9), MC = new Uint32Array(NM * 9);
 const packMeshes = (key, stride, R) => {
@@ -171,19 +139,14 @@ const [vbMesh, ibMesh] = packMeshes('solid', 16, MS), [vbCards, ibCards] = packM
 // bounding sphere of each model, for culling: centre height and radius
 const MB = new Float32Array(NM * 2);
 MODELS.forEach((md, k) => { MB[k * 2] = md.h * 0.5; MB[k * 2 + 1] = hypot(md.h * 0.5, md.cr) * 1.05; md.solid = md.cards = 0; });
-const BD = Wd.bigData, NB = Wd.nb, MST = Wd.mStart;
-const ibBig = buf(BD, BU.VERTEX);                                  // every big thing once, for the shadow bake
-const DYN = new Float32Array(max(NB, 1) * 36), ibDyn = device.createBuffer({ size: DYN.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+// the ground: the same grid for every hole, refilled with each one's heights
+const NTI = (GN - 1) * (GN - 1) * 6;
+const vbTerrain = device.createBuffer({ size: GN * GN * 16, usage: BU.VERTEX | BU.COPY_DST }), ibTerrain = device.createBuffer({ size: NTI * 4, usage: BU.INDEX | BU.COPY_DST });
+const TSTART = new Uint32Array(CELLS * CELLS + 1); for (let c = 0; c <= CELLS * CELLS; c++) TSTART[c] = c * ((GN - 1) / CELLS) ** 2;
 const dynN = new Uint32Array(NM * 3);
-for (const g of Wd.groups) g.buf = buf(g.data, BU.VERTEX);
 const motes = new Float32Array(2200 * 4); for (let i = 0; i < motes.length; i++) motes[i] = rnd();
 const ibMotes = buf(motes, BU.VERTEX), nMote = motes.length / 4;
-Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
-Q.writeTexture({ texture: tCourse }, T.cm, { bytesPerRow: 8192 }, [1024, 1024]);
-const coverAt = (x, z) => Wd.cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)];
-
-// ---------------------------------------------------------------- one-time bakes: detail texture, shadow map
-{
+{ // the detail texture and its mips
   const m = mod(W_DETAIL), p = device.createRenderPipeline({ layout: 'auto', vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } });
   const e = device.createCommandEncoder();
   let r = e.beginRenderPass({ colorAttachments: [colorAtt(tDetail.createView({ baseMipLevel: 0, mipLevelCount: 1 }), true)] });
@@ -192,21 +155,71 @@ const coverAt = (x, z) => Wd.cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511
     r = e.beginRenderPass({ colorAttachments: [colorAtt(tDetail.createView({ baseMipLevel: i, mipLevelCount: 1 }), true)] });
     r.setPipeline(pMip8); r.setBindGroup(0, blitBG(tDetail.createView({ baseMipLevel: i - 1, mipLevelCount: 1 }))); r.draw(3); r.end();
   }
-  // shadows are baked once: ground, every tree, and (on High) the clumps of sea oats
-  r = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: tShadow.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });
-  r.setBindGroup(0, bg0s);
-  r.setPipeline(pTerrSh); r.setVertexBuffer(0, vbTerrain); r.setIndexBuffer(ibTerrain, 'uint32'); r.drawIndexed(T.ib.length);
-  const lod = LV ? 1 : 0;
-  r.setPipeline(pSolidSh); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32'); r.setVertexBuffer(1, ibBig);
-  for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, n = MST[k + 1] - MST[k]; if (n && MS[o]) r.drawIndexed(MS[o], n, MS[o + 1], MS[o + 2], MST[k]); }
-  r.setPipeline(pCardSh); r.setVertexBuffer(0, vbCards); r.setIndexBuffer(ibCards, 'uint32'); r.setVertexBuffer(1, ibBig);
-  for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, n = MST[k + 1] - MST[k]; if (n && MC[o]) r.drawIndexed(MC[o], n, MC[o + 1], MC[o + 2], MST[k]); }
-  if (!LV) for (const g of Wd.groups) if (MODELS[g.m].name === 'oats') { const o = g.m * 9; r.setVertexBuffer(1, g.buf); r.drawIndexed(MC[o], g.n, MC[o + 1], MC[o + 2], 0); }
-  r.end();
   Q.submit([e.finish()]);
 }
-for (const g of Wd.groups) { if (QS.has('cap')) { g.pos = new Float32Array(g.n * 3); for (let i = 0; i < g.n; i++) for (let j = 0; j < 3; j++) g.pos[i * 3 + j] = g.data[i * 12 + j]; } g.data = 0; } // the GPU has its own copies now
-Wd.gm = T.vb = T.ib = T.cm = 0;
+const BIRDS = makeBirds();
+
+// ---------------------------------------------------------------- what each hole has to itself
+// T: its terrain, Wd: its plants, BD: its trees (instance records), SUN: where its sun stands
+let T, Wd, TLO, THI, BD, NB = 0, MST, ibBig, DYN, ibDyn, SUNEL = 0.2;
+const SUN = [1, 0, 0];
+const coverAt = (x, z) => Wd.cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)];
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+// builds hole n: the land, the plants, the light and its baked shadows
+async function buildHole(n) {
+  setHole(n);
+  await say(`Raising the dunes of the ${ORD[n]}…`, 0.45, 1200);
+  T = genTerrain();
+  await say('Planting sea oats and palmettos…', 0.8, 1800);
+  for (const g of Wd ? Wd.groups : []) g.buf.destroy();
+  Wd = growCoast(T, MDL);
+  await say('Letting the evening light in…', 0.95, 700);
+  // the sun, and the box around the island as it sees it: R across; sea bed to treetops (-4 .. 40 m) up and along the light
+  SUNEL = HO.sun[1]; SUN[0] = cos(HO.sun[0]) * cos(SUNEL); SUN[1] = sin(SUNEL); SUN[2] = sin(HO.sun[0]) * cos(SUNEL);
+  {
+    const L = SUN, nn = hypot(L[0], L[2]), lr = [L[2] / nn, 0, -L[0] / nn];
+    const lu = [L[1] * lr[2] - L[2] * lr[1], L[2] * lr[0] - L[0] * lr[2], L[0] * lr[1] - L[1] * lr[0]];
+    const R = 258, se = sin(SUNEL), ce = cos(SUNEL), u0 = -4 * ce - R * se, u1 = 40 * ce + R * se, c2 = (u0 + u1) / 2, R2 = (u1 - u0) / 2, d0 = -R * ce - 4 * se - 2, d1 = R * ce + 40 * se + 2, m = UBS;
+    m[0] = lr[0] / R; m[4] = 0; m[8] = lr[2] / R; m[12] = 0;
+    m[1] = lu[0] / R2; m[5] = lu[1] / R2; m[9] = lu[2] / R2; m[13] = -c2 / R2;
+    m[2] = -L[0] / (d1 - d0); m[6] = -L[1] / (d1 - d0); m[10] = -L[2] / (d1 - d0); m[14] = d1 / (d1 - d0);
+    m[3] = 0; m[7] = 0; m[11] = 0; m[15] = 1;
+    for (let i = 0; i < 16; i++) { UBS[16 + i] = m[i]; UB[16 + i] = m[i]; }
+    for (let i = 0; i < 3; i++) { UB[48 + i] = UBS[48 + i] = SUN[i]; }
+    // the breeze; a little mist over the marsh; the cup and the way the hole runs (for the mowing stripes)
+    UB[64] = UBS[64] = HO.wind[0]; UB[65] = UBS[65] = HO.wind[1]; UB[66] = UBS[66] = 1;
+    UB[60] = SEA + 0.6; UB[61] = 1; UB[62] = ihash(1, 2, 3) * 60;
+    UB[68] = PIN[0]; UB[69] = PIN[1]; UB[70] = HDX; UB[71] = HDZ; UB[73] = -100;
+    UBS[58] = 1;
+    Q.writeBuffer(uboS, 0, UBS);
+  }
+  // geometry to the GPU
+  Q.writeBuffer(vbTerrain, 0, T.vb); Q.writeBuffer(ibTerrain, 0, T.ib);
+  TLO = T.lo; THI = T.hi; BD = Wd.bigData; NB = Wd.nb; MST = Wd.mStart;
+  if (ibBig) { ibBig.destroy(); ibDyn.destroy(); }
+  ibBig = buf(BD, BU.VERTEX);                                  // every big thing once, for the shadow bake
+  DYN = new Float32Array(max(NB, 1) * 36); ibDyn = device.createBuffer({ size: DYN.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+  for (const g of Wd.groups) g.buf = buf(g.data, BU.VERTEX);
+  Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
+  Q.writeTexture({ texture: tCourse }, T.cm, { bytesPerRow: 8192 }, [1024, 1024]);
+  { // shadows are baked once per hole: ground, every tree, and (on High) the clumps of sea oats
+    const e = device.createCommandEncoder();
+    const r = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: tShadow.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    r.setBindGroup(0, bg0s);
+    r.setPipeline(pTerrSh); r.setVertexBuffer(0, vbTerrain); r.setIndexBuffer(ibTerrain, 'uint32'); r.drawIndexed(NTI);
+    const lod = LV ? 1 : 0;
+    r.setPipeline(pSolidSh); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32'); r.setVertexBuffer(1, ibBig);
+    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MS[o]) r.drawIndexed(MS[o], c, MS[o + 1], MS[o + 2], MST[k]); }
+    r.setPipeline(pCardSh); r.setVertexBuffer(0, vbCards); r.setIndexBuffer(ibCards, 'uint32'); r.setVertexBuffer(1, ibBig);
+    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MC[o]) r.drawIndexed(MC[o], c, MC[o + 1], MC[o + 2], MST[k]); }
+    if (!LV) for (const g of Wd.groups) if (MODELS[g.m].name === 'oats') { const o = g.m * 9; r.setVertexBuffer(1, g.buf); r.drawIndexed(MC[o], g.n, MC[o + 1], MC[o + 2], 0); }
+    r.end();
+    Q.submit([e.finish()]);
+  }
+  for (const g of Wd.groups) g.data = 0; // the GPU has its own copies now
+  Wd.gm = T.vb = T.ib = T.cm = 0;
+  BIRDS.reset(); setPoses(); golfHole();
+}
 
 // ---------------------------------------------------------------- render targets (rebuilt on resize)
 // The scene is drawn at `pix` pixels and scaled up to the window. frame() tunes it and the draw distance scale `det`
@@ -287,23 +300,27 @@ function aim() {
 const lookAt = (x, y, z, tx, ty, tz) => { P6[0] = x; P6[1] = y; P6[2] = z; P6[3] = tx; P6[4] = ty; P6[5] = tz; aim(); };
 const EYEH = 1.68;
 let fly = false, onG = true;
-// viewpoints (keys 1-6): [fly, x, y, z, look-at x, y, z]
+// viewpoints (keys 1-6), found on each hole: [fly, x, y, z, look-at x, y, z]
 const POSES = [], POSEN = ['The tee', 'The green', 'On the beach', 'The dunes', 'The marsh', 'Over the island'];
-{
+function setPoses() {
+  POSES.length = 0;
   const stand = (x, z, tx, ty, tz, up = 0) => { POSES.push([0, x, gh(x, z) + EYEH + up, z, tx, ty, tz]); };
+  const gy = gh(GRN[0], GRN[1]), mx = (TEE[0] + GRN[0]) / 2, a = AP[1];
   // 1: on the tee, looking down the hole
-  stand(TEE[0] - HDX * 3.4, TEE[1] - HDZ * 3.4 + 0.6, GRN[0], gh(GRN[0], GRN[1]) + 2.5, GRN[1] + 6);
-  // 2: behind the green, looking over it to the sea and the sun
-  stand(GRN[0] - SUN[0] * 21 - 3, GRN[1] - SUN[2] * 21 - 5, GRN[0] + SUN[0] * 30, 3.2, GRN[1] + SUN[2] * 30, 0.5);
+  stand(TEE[0] - TDX * 3.4, TEE[1] - TDZ * 3.4, a[0], gh(a[0], a[1]) + 2.5, a[1]);
+  // 2: behind the green, looking over it to the sea and the sun (from the fairway side where that would be in the water)
+  { let x = GRN[0] - SUN[0] * 21 - 3, z = GRN[1] - SUN[2] * 21 - 5; if (gh(x, z) < 0.6) { x = GRN[0] - HDX * 22; z = GRN[1] - HDZ * 22; }
+    if (gh(x, z) < 0.6) { x = GRN[0]; z = GRN[1] - 8; }
+    stand(x, z, x + (GRN[0] - x) * 2.5, gy - 1.1, z + (GRN[1] - z) * 2.5, 0.5); }
   // 3: at the edge of the surf
-  { const x = 18, z = T.zs(x) - 5; POSES.push([0, x, gh(x, z) + EYEH, z, x + SUN[0] * 80 + 20, 2.2, z + SUN[2] * 80 - 12]); }
+  { const x = clamp(mx, -150, 150), z = T.zs(x) - 5; POSES.push([0, x, max(gh(x, z), SEA) + EYEH, z, x + SUN[0] * 80 + 20, 2.2, z + SUN[2] * 80 - 12]); }
   // 4: on the crest of the dunes, among the sea oats
-  { let bx = -30, bz = 40, bh = 0; for (let x = -45; x < 10; x += 1.5) for (let z = 28; z < 60; z += 1.5) { const h = gh(x, z); if (h > bh) { bh = h; bx = x; bz = z; } }
-    POSES.push([1, bx - 5, bh + 1.5, bz - 3.5, bx + 60, bh - 6, bz + 30]); }
+  { let bx = mx, bz = T.zs(mx) - 58, bh = 0; for (let x = mx - 40; x < mx + 40; x += 1.5) { const zc = T.zs(x); for (let z = zc - 80; z < zc - 40; z += 1.5) { const h = gh(x, z); if (h > bh) { bh = h; bx = x; bz = z; } } }
+    POSES.push([1, bx - HDX * 5, bh + 1.5, bz - 3.5, bx + HDX * 60, bh - 6, bz + 30]); }
   // 5: over the marsh, low above a creek
-  { const P = T.creeks[0], a = P[16], b = P[30]; POSES.push([1, a[0] + 5, 3.4, a[1] + 6, b[0] + 20, 0.3, b[1] - 40]); }
-  // 6: high over the island
-  POSES.push([1, TEE[0] - 95, 78, TEE[1] - 70, GRN[0] - 30, 0, GRN[1] + 20]);
+  { const P = T.creeks.find((c) => c.length > 31), p = P ? P[16] : [mx, T.zn(mx) + 40], q = P ? P[30] : [mx, T.zn(mx)]; POSES.push([1, p[0] + 5, 3.4, p[1] + 6, q[0] + 20, 0.3, q[1] - 40]); }
+  // 6: high over the island, behind the tee
+  POSES.push([1, TEE[0] - HDX * 95, 78 + HLEN * 0.08, TEE[1] - HDZ * 95 - 70, GRN[0] - HDX * 30, 0, GRN[1] + 20]);
 }
 const goPose = (i) => { const p = POSES[i]; fly = !!p[0]; onG = !fly; lookAt(p[1], p[2], p[3], p[4], p[5], p[6]); };
 
@@ -463,8 +480,10 @@ function pushOut(A, ix, iz, rad) {
   return hit;
 }
 
+let loading = true; // a hole is being built: nothing is drawn meanwhile
 function frame(now) {
   requestAnimationFrame(frame);
+  if (loading) { F[LAST] = now; return; }
   const dtr = now - F[LAST]; F[LAST] = now;
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   // Dynamic resolution for 60 fps: every second (0.4 s behind the menu) scale the load by k
@@ -582,7 +601,7 @@ const key = (e, v) => {
       else if (e.code === 'KeyM') mute();
       else if (e.code === 'Escape') ui(true);
       else if (e.code === 'KeyF') toggleFly();
-      else if (e.code === 'KeyG' || e.code === 'Enter') { if (gMode === 0) toBall(1.2); else if (gMode === 3 && e.code === 'Enter') golfReset(); }
+      else if (e.code === 'KeyG' || e.code === 'Enter') { if (gMode === 0) toBall(1.2); else if (gMode === 3 && e.code === 'Enter') nextHole(); }
       else if (e.code === 'KeyR') { if (!golfBusy()) golfReset(); }
       else if (e.code >= 'Digit1' && e.code <= 'Digit6' && !golfBusy()) { golfRoam(); view = e.code.charCodeAt(5) - 49; goPose(view); note(POSEN[view]); }
     }
@@ -652,16 +671,20 @@ const ui = (m) => {
 };
 const go = (play) => {
   sound(); ui(false); bGo.textContent = 'Resume';
-  if (play && !started) golfReset();
+  if (play && gMode === 0) toBall(1.5);
   // phones: go fullscreen and ask for landscape; where that is refused the CSS rotation still applies
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
   if (!mob) capture();
 };
 bGo.onclick = () => go(1); $('o').onclick = () => ui(true);
-$('bw').onclick = () => { go(0); if (gMode) walkOff(); else if (!started) { fly = false; onG = true; note('Wander where you like · G takes you to the ball'); } if (!started) { placeBall(TEE[0], TEE[1]); started = true; strokes = 0; hudText(); } };
-$('bv').onclick = () => { go(0); if (!started) { placeBall(TEE[0], TEE[1]); started = true; hudText(); } nextPose(); };
+$('bw').onclick = () => { go(0); if (gMode) walkOff(); else note('Wander where you like · G takes you to the ball'); };
+$('bv').onclick = () => { go(0); nextPose(); };
 $('br').onclick = () => { go(0); golfReset(); };
-$('sa').onclick = () => { golfReset(); if (!mob) capture(); }; $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
+// the card: on to the next hole, or put the card away and stay (G, or To ball, brings it back)
+$('sa').onclick = () => { sound(); if (!mob) capture(); nextHole(); };
+$('sw').onclick = () => { walkOff(); if (!mob) capture(); };
+// any hole can be played from the menu
+$('hp').querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(i, 1); }; });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => reload(2 - i); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) body.classList.add('p'); else { body.classList.remove('p'); if (!mob && !EMBED && gMode !== 3) ui(true); } });
