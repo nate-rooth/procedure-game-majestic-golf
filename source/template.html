@@ -179,13 +179,20 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
 /* bottom middle: club, distance and lie, and the power bar. Only while you stand at the ball */
 #hc { left: 50%; bottom: max(1.1em, env(safe-area-inset-bottom, 0px)); width: min(24em, 62%); transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .4s; }
 [data-golf=address] #hc { opacity: 1; }
-#hc p { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+#hc p:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
 #cn { font-size: 1.15em; letter-spacing: .08em; text-transform: uppercase; }
 #cd { font-size: .78em; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
-#pm { position: relative; height: .7em; margin-top: .5em; border-radius: 1em; background: color-mix(in srgb, var(--night) 80%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 45%, transparent); }
-#pf { position: absolute; inset: 0; border-radius: 1em; background: linear-gradient(90deg, var(--rust), var(--cream)); transform: scaleX(0); transform-origin: 0; will-change: transform; }
-/* the mark: the swing that would reach the pin */
-#pt { position: absolute; top: -.35em; bottom: -.35em; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--pale); box-shadow: 0 0 .5em var(--pale); }
+#pm { position: relative; height: .7em; margin-top: .95em; border-radius: 1em; background: color-mix(in srgb, var(--night) 80%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 45%, transparent); }
+/* The swing bar. The line near its left end is where the swing starts and where it must be struck; the band round
+   it is the sweet spot; power is measured from the line to the right end. Left of the line is too late. */
+#pf { position: absolute; inset: 0 0 0 14%; border-radius: 0 1em 1em 0; background: linear-gradient(90deg, var(--rust), var(--cream)); transform: scaleX(0); transform-origin: 0; will-change: transform; }
+#pz { position: absolute; top: 0; bottom: 0; left: 11.85%; width: 4.3%; background: color-mix(in srgb, var(--pale) 55%, transparent); }
+#pl { position: absolute; top: -.2em; bottom: -.2em; left: 14%; width: 2px; margin-left: -1px; background: var(--pale); }
+/* the mark: the power that would reach the pin (a notch over the bar) */
+#pt { position: absolute; top: -.75em; left: 14%; width: 0; height: 0; margin-left: -.4em; border: .4em solid transparent; border-top-color: var(--amber); filter: drop-shadow(0 0 .3em var(--amber)); }
+/* the marker that runs up the bar and back */
+#pk { position: absolute; top: -.4em; bottom: -.4em; left: 14%; width: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--pale); box-shadow: 0 0 .5em var(--pale), 0 0 0 1px color-mix(in srgb, var(--shade) 50%, transparent); will-change: left; }
+#ph { min-height: 1.5em; margin-top: .55em; font-size: .68em; letter-spacing: .12em; text-transform: uppercase; color: var(--bone); opacity: .85; }
 /* markers that float over the pin and the ball */
 #pin, #bm {
   position: absolute; display: none; transform: translate(-50%, -100%); padding: .15em .5em; border-radius: .4em; white-space: nowrap;
@@ -237,7 +244,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
       <div id="k">
         <p>
           <i><b>Mouse</b></i>Aim, look
-          <i><b>Space</b></i>Hold, release: swing
+          <i><b>Space</b></i>Swing: 3 taps
           <i><b>Q</b><b>E</b></i>Change club
           <i><b>G</b></i>Go to the ball
           <i><b>R</b></i>Restart hole
@@ -250,7 +257,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
           <i><b>Esc</b></i>Menu
         </p>
       </div>
-      <p id="h">Drag to aim · hold Swing and let go · Walk to wander: left thumb moves, right thumb looks</p>
+      <p id="h">Drag to aim · tap Swing three times: start, power, strike · Walk to wander: left thumb moves, right thumb looks</p>
     </div>
   </div>
   <p id="f">Every dune, wave and palmetto is made by code as the page loads · built on the Dark Forest engine</p>
@@ -260,7 +267,8 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
   <p id="hw"><i id="wa">↑</i><span id="wt">6 mph</span></p>
   <div id="hc">
     <p><b id="cn">6 Iron</b><span id="cd"></span></p>
-    <div id="pm"><i id="pf"></i><i id="pt"></i></div>
+    <div id="pm"><i id="pz"></i><i id="pf"></i><i id="pl"></i><i id="pt"></i><i id="pk"></i></div>
+    <p id="ph"></p>
   </div>
   <p id="tb"><button id="tfl">Fly</button><button id="tw"><span class="a1">Walk</span><span class="a0">To ball</span></button><button id="tc">Club</button><button id="ts">Swing</button></p>
   <p id="pin"><b id="pd"></b> yd</p>

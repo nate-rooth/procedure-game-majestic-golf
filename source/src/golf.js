@@ -1,8 +1,8 @@
 // ============================================================================
 // golf: the ball, the clubs, the swing, the camera that watches a shot, and the score
 // ============================================================================
-// The game is kept light on purpose. You stand behind the ball; where you look is where you aim; hold Space and let
-// go to swing. A mark on the power bar shows the swing that would reach the pin. Then walk, or fly, wherever you like.
+// The game is kept light on purpose. You stand behind the ball; where you look is where you aim; three taps make the
+// swing. A mark on the power bar shows the swing that would reach the pin. Then walk, or fly, wherever you like.
 const BR = 0.02135, YD = 1.09361, GRAV = 9.81, KD = 0.0062;
 // clubs: name, launch angle (degrees), ball speed of a full swing (m/s), lift (backspin), carry of a full swing (yards)
 const CLUBS = [['Driver', 11, 82, 0.0040, 240], ['3 Wood', 12.5, 75, 0.0040, 222], ['4 Iron', 14.5, 63, 0.0045, 192], ['5 Iron', 15.5, 60.5, 0.0041, 180], ['6 Iron', 17, 58, 0.0037, 170],
@@ -78,7 +78,7 @@ function simShot(c, power, yaw, pmax) {
 
 // ---------------------------------------------------------------- state
 // mode: 0 wandering (the game leaves the camera alone), 1 at the ball, 2 watching a shot, 3 holed out
-let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aimYaw = 0, charge = -1, pRef = 1, pMaxPutt = 4, holed = false;
+let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aimYaw = 0, pRef = 1, pMaxPutt = 4, holed = false;
 // what the shot at hand is played to: the pin, or on a long hole a spot on the fairway (tgtD metres away)
 let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false;
 // the round: strokes taken on each hole (0 = not played yet); kept between visits
@@ -93,7 +93,7 @@ const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
 const SFX = new Float32Array(32); let sfxN = 0;
 const sfx = (k, v) => { if (sfxN < 16) { SFX[sfxN * 2] = k; SFX[sfxN * 2 + 1] = v; sfxN++; } };
-const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pt: $('pt'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
+const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pt: $('pt'), pk: $('pk'), ph: $('ph'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
 const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'flight', 'done'][m]; };
 
 function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
@@ -122,9 +122,9 @@ function setRef() {
   if (simShot(club, 1, yaw, pMaxPutt) < need) lo = 1;
   else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw, pMaxPutt) < need) lo = m; else hi = m; }
   noCup = false; pRef = lo; arcDirty = true;
-  hEl.pt.style.left = pRef * 100 + '%';
+  hEl.pt.style.left = barX(pRef);
 }
-function setClub(c) { club = clamp(c, 0, PUTTER); setRef(); hudText(); }
+function setClub(c) { if (swPh) return; club = clamp(c, 0, PUTTER); setRef(); hudText(); }
 // Sizes up the shot: the pin if it is in reach. If not, the spot a good drive would reach along the line of play,
 // brought back until the ball would come to rest there on dry land. Then the club and the swing for it.
 function caddie() {
@@ -146,7 +146,7 @@ function toBall(dur = 0.9) {
   aimYaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
   addressPose(aimYaw);
   glideTo(GL[6], GL[7], GL[8], aimYaw, club === PUTTER ? -0.3 : -0.1, dur);
-  fly = true; onG = false; charge = -1; setMode(1); hudText();
+  fly = true; onG = false; setMode(1); swingCancel(); hudText();
 }
 // start the hole again from its tee
 function golfReset() {
@@ -162,29 +162,52 @@ function golfHole() {
   hEl.n.textContent = `Hole ${HN + 1} · Par ${PAR} · ${HO.name}`;
   hEl.u.textContent = `Sea Oats Island · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
   hEl.wt.textContent = round(HO.wind[2] * 2.237) + ' mph';
-  strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; charge = -1; glT = 1; started = true;
+  strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; glT = 1; started = true; swingCancel();
   placeBall(TEE[0], TEE[1]); lieNow = 1; pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   body.classList.remove('won'); setMode(0); hudText();
   document.querySelectorAll('#hp button').forEach((b, i) => b.classList.toggle('on', i === HN));
   saveRound();
 }
 // leave the ball where it lies and go for a walk (or a flight)
-function golfRoam() { if (gMode === 1 || gMode === 3) { charge = -1; glT = 1; setMode(0); body.classList.remove('won'); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
+function golfRoam() { if (gMode === 1 || gMode === 3) { swingCancel(); glT = 1; setMode(0); body.classList.remove('won'); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
 const golfBusy = () => gMode === 2;
 
-// ---------------------------------------------------------------- the swing
-function swingStart() { if (gMode === 1 && glT >= 1 && charge < 0) charge = 0; }
-function swingEnd() {
-  if (gMode !== 1 || charge < 0) return;
-  // the bar fills in a second and falls back; where you let go is the swing
-  const u = charge % 2, p = max(u < 1 ? u : 2 - u, 0.03); charge = -1;
-  const g1 = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, g2 = (Math.random() + Math.random() - 1) * 0.02;
+// ---------------------------------------------------------------- the swing: three taps
+// Tap once and the marker runs up the bar: the backswing. Tap again to set the power where it stands (left alone
+// it turns at the top, a full swing). Then it runs back down: tap a third time as it crosses the line it started
+// from. On the line the shot flies straight. Early, and the face is still open: the ball slides right. Late, and it
+// has closed: the ball turns left. Not at all, and it is a weak pull.
+const SW_UP = 0.95, SW_DN = 1.15, SW_OVER = -0.14, SWEET = 0.025;
+let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 going up, 2 coming down; where the marker is; the power set
+const barX = (u) => 14 + u * 86 + '%';
+const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];
+function swingShow() { hEl.pk.style.left = barX(swU); hEl.pf.style.transform = `scaleX(${swPh === 2 ? swP : swPh ? max(swU, 0) : 0})`; hEl.ph.textContent = SWT[swPh]; }
+function swingCancel() { swPh = 0; swU = 0; swP = 0; swingShow(); }
+function swingTap() {
+  if (gMode !== 1 || glT < 1) return;
+  // the marker has moved on since the last frame was drawn: count that in, so a tap is judged by when it was made
+  let lag = (performance.now() - F[LAST]) / 1000; if (!(lag > 0 && lag < 0.05)) lag = 0;
+  if (swPh === 0) { swPh = 1; swU = 0; swP = 0; }
+  else if (swPh === 1) { swP = clamp(swU + lag * SW_UP, 0.04, 1); swU = swP; swPh = 2; }
+  else { strike(swP, swU - lag * SW_DN); return; }
+  swingShow();
+}
+// the ball is struck with power p (0..1); e is how far from the line the marker was (0 = on it, + early, - late)
+function strike(p, e) {
+  swPh = 0; swU = 0; hEl.pk.style.left = barX(clamp(e, SW_OVER, 1)); hEl.ph.textContent = '';
+  // inside the sweet spot nothing is lost. Outside it the ball starts off line, more so with a long club and from
+  // a poor lie, and loses some of its length
+  const off = clamp(abs(e) <= SWEET ? 0 : e - sign(e) * SWEET, -0.14, 0.3);
+  const k = club === PUTTER ? 0.2 : (0.75 + 0.5 * (1 - club / PUTTER)) * (1 + L_S[lieNow] * 22);
+  const g1 = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, g2 = (Math.random() + Math.random() - 1) * 0.012;
+  p = max(p * (1 - abs(off) * 0.9) * (1 + g2), 0.03);
   FROM[0] = B[0]; FROM[1] = B[1]; FROM[2] = B[2];
-  launch(B, B[0], B[1], B[2], club, p * (1 + g2), aimYaw + g1 * L_S[lieNow] * (club === PUTTER ? 0.5 : 1), lieNow, pMaxPutt);
+  launch(B, B[0], B[1], B[2], club, p, aimYaw + off * k + g1 * L_S[lieNow] * 0.25, lieNow, pMaxPutt);
   strokes++; landed = false; penalty = false;
   SHD[0] = sin(aimYaw); SHD[1] = -cos(aimYaw);
   chase = club !== PUTTER && p * CLUBS[club][2] > 26; shotT = 0; restT = 0; trN = 0; trT = 0; fade = 1;
   sfx(club === PUTTER ? 2 : 1, p * (club === PUTTER ? 0.6 : 1));
+  note(off === 0 ? 'Pure strike' : off > 0 ? (off > 0.08 ? 'Early · sliced right' : 'A touch early · drifting right') : off < -0.08 ? 'Late · pulled left' : 'A touch late · drifting left');
   setMode(2); hudText();
 }
 const SCORES = ['Albatross', 'Eagle', 'Birdie', 'Par', 'Bogey', 'Double bogey', 'Triple bogey'];
@@ -238,8 +261,8 @@ function golfCam(dt, dyw, dpt) {
     glT = min(1, glT + dt / glD); const k = glT * glT * (3 - 2 * glT), k2 = sin(PI * glT) * min(6, hypot(GL[6] - GL[0], GL[8] - GL[2]) * 0.06);
     F[CX] = mix(GL[0], GL[6], k); F[CY] = mix(GL[1], GL[7], k) + k2; F[CZ] = mix(GL[2], GL[8], k); F[YAW] = mix(GL[3], GL[9], k); F[PIT] = mix(GL[4], GL[10], k);
   } else if (gMode === 1) {
-    // at the ball: turning the view turns the aimYaw
-    aimYaw += dyw * 0.5; F[YAW] = aimYaw; F[PIT] = clamp(F[PIT] - dpt, -1.0, 0.5);
+    // at the ball: turning the view turns the aim (until the swing has begun)
+    if (!swPh) aimYaw += dyw * 0.5; F[YAW] = aimYaw; F[PIT] = clamp(F[PIT] - dpt, -1.0, 0.5);
     addressPose(aimYaw); F[CX] = GL[6]; F[CY] = GL[7]; F[CZ] = GL[8];
   } else if (gMode === 2) {
     // watching the shot: first from where it was struck, then (a full shot) following the ball down
@@ -266,8 +289,10 @@ function golfCam(dt, dyw, dpt) {
 }
 function golfTick(dt) {
   if (!started) return;
-  if (charge >= 0 && gMode !== 1) charge = -1;
-  if (charge >= 0) { charge += dt * 1.0; const u = charge % 2; hEl.pf.style.transform = `scaleX(${u < 1 ? u : 2 - u})`; }
+  // the swing marker: up to the top (where it turns by itself), then down through the line and a little beyond
+  if (swPh && gMode !== 1) swingCancel();
+  if (swPh === 1) { swU += dt * SW_UP; if (swU >= 1) { swU = swP = 1; swPh = 2; } swingShow(); }
+  else if (swPh === 2) { swU -= dt * SW_DN; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
   if (gMode === 2) {
     shotT += dt;
     if (B[6]) {
@@ -310,7 +335,7 @@ function hudText() {
   hEl.k.textContent = holed ? strokes + (strokes === 1 ? ' stroke' : ' strokes') : gMode === 2 ? 'Stroke ' + strokes : 'Stroke ' + (strokes + 1);
   hEl.cn.textContent = CLUBS[club][0];
   hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (strokes === 0 && lieNow === 1 ? 'Tee' : LIES[lieNow]);
-  hEl.pf.style.transform = 'scaleX(0)';
+  if (!swPh) hEl.pf.style.transform = 'scaleX(0)';
 }
 // where the pin and the ball are on screen, and which way the wind blows as seen from here
 const SCR = new Float64Array(3);

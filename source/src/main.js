@@ -53,7 +53,7 @@ const tMap = tex(512, 512, 'rgba8unorm', TU.TEXTURE_BINDING | TU.COPY_DST);
 const tCourse = tex(1024, 1024, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST);
 
 // uniforms (floats): 0 view-projection, 16 shadow matrix, 32 camera + time, 36 right, 40 up, 44 forward (w: tan half
-// fov x, y, near), 48 sun, 52 resolution, 56 exposure / shafts / detail, 60 mist level / density / sky seed, 64 wind,
+// fov x, y, near), 48 sun, 52 resolution, 56 exposure / shafts / detail / warmth of the light, 60 mist level / density / sky seed, 64 wind,
 // 68 the cup (x, z), 72 the ball
 const UBN = 76, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
 const ubo = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST });
@@ -161,7 +161,7 @@ const BIRDS = makeBirds();
 
 // ---------------------------------------------------------------- what each hole has to itself
 // T: its terrain, Wd: its plants, BD: its trees (instance records), SUN: where its sun stands
-let T, Wd, TLO, THI, BD, NB = 0, MST, ibBig, DYN, ibDyn, SUNEL = 0.2;
+let T, Wd, TLO, THI, BD, NB = 0, MST, ibBig, DYN, ibDyn, SUNEL = 0.2, SUNX = 1;
 const SUN = [1, 0, 0];
 const coverAt = (x, z) => Wd.cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)];
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
@@ -175,7 +175,9 @@ async function buildHole(n) {
   Wd = growCoast(T, MDL);
   await say('Letting the evening light in…', 0.95, 700);
   // the sun, and the box around the island as it sees it: R across; sea bed to treetops (-4 .. 40 m) up and along the light
-  SUNEL = HO.sun[1]; SUN[0] = cos(HO.sun[0]) * cos(SUNEL); SUN[1] = sin(SUNEL); SUN[2] = sin(HO.sun[0]) * cos(SUNEL);
+  const sn = sunOf(n); SUNEL = sn[1]; SUN[0] = cos(sn[0]) * cos(SUNEL); SUN[1] = sin(SUNEL); SUN[2] = sin(sn[0]) * cos(SUNEL);
+  // the higher the sun, the cooler the light, and the more the eye closes against it
+  UB[59] = UBS[59] = sn[2]; SUNX = mix(0.62, 1, sn[2]);
   {
     const L = SUN, nn = hypot(L[0], L[2]), lr = [L[2] / nn, 0, -L[0] / nn];
     const lu = [L[1] * lr[2] - L[2] * lr[1], L[2] * lr[0] - L[0] * lr[2], L[0] * lr[1] - L[1] * lr[0]];
@@ -420,7 +422,7 @@ function render() {
   m[36] = rx; m[37] = 0; m[38] = rz; m[39] = TANH * asp;
   m[40] = ux; m[41] = uy; m[42] = uz; m[43] = TANH;
   m[44] = fx; m[45] = fy; m[46] = fz; m[47] = NEAR;
-  m[56] = EXPO * F[EXA]; m[57] = RAYS; m[58] = det; m[66] = F[GUST];
+  m[56] = EXPO * SUNX * F[EXA]; m[57] = RAYS; m[58] = det; m[66] = F[GUST];
   golfUniforms(m);
   Q.writeBuffer(ubo, 0, UB);
 
@@ -594,8 +596,8 @@ const key = (e, v) => {
     // Q and E: down and up while flying, a longer or shorter club at the ball
     case 'KeyE': ku = v; if (v && !e.repeat && gMode === 1) setClub(club + 1); break; case 'KeyQ': kd = v; if (v && !e.repeat && gMode === 1) setClub(club - 1); break;
     case 'ShiftLeft': case 'ShiftRight': ks = v; break;
-    // Space: swing at the ball (hold and let go), jump on foot
-    case 'Space': if (gMode === 1) { if (v) { if (!e.repeat) swingStart(); } else swingEnd(); } else if (v && !e.repeat && onG && !fly && !gMode) kj = 1; e.preventDefault(); break;
+    // Space: a tap of the swing at the ball (three make a shot), a jump on foot
+    case 'Space': if (gMode === 1) { if (v && !e.repeat) swingTap(); } else if (v && !e.repeat && onG && !fly && !gMode) kj = 1; e.preventDefault(); break;
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
       else if (e.code === 'KeyM') mute();
@@ -610,13 +612,13 @@ const key = (e, v) => {
 // behind the menu only the stats and mute keys work
 addEventListener('keydown', (e) => { if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = kj = 0; mvOn = lkOn = false; mjx = mjy = 0; charge = -1; stickUI(); };
+const release = () => { kf = kb = kl = kr = ku = kd = ks = kj = 0; mvOn = lkOn = false; mjx = mjy = 0; swingCancel(); stickUI(); };
 const capture = () => { sound(); const p = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
-// Mouse: with the pointer captured, moving it looks around and the button swings. Where it can't be captured (some
+// Mouse: with the pointer captured, moving it looks around and a click is a tap of the swing. Where it can't be captured (some
 // embedded viewers), dragging looks around instead.
 let drag = false;
-canvas.addEventListener('mousedown', (e) => { if (e.button) return; if (document.pointerLockElement === canvas) swingStart(); else { drag = true; capture(); } });
-addEventListener('mouseup', () => { drag = false; if (document.pointerLockElement === canvas) swingEnd(); });
+canvas.addEventListener('mousedown', (e) => { if (e.button) return; if (document.pointerLockElement === canvas) swingTap(); else { drag = true; capture(); } });
+addEventListener('mouseup', () => { drag = false; });
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } else if (drag && !menu) { mdx -= e.movementX * 1.6; mdy -= e.movementY * 1.6; } });
 addEventListener('blur', release);
 // Touch: a finger that lands on the left half becomes the walking stick (it stays where it landed; the thumb's
@@ -649,11 +651,11 @@ const touch = (e) => {
   stickUI();
 };
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
-// on-screen buttons (shown on touch screens): hold Swing and let go; Club steps through the bag; Walk / Ball swap
-// between wandering and standing at the ball
+// on-screen buttons (shown on touch screens): Swing is tapped three times; Club steps through the bag; Walk / Ball
+// swap between wandering and standing at the ball
 {
-  const hold = (el, down, up) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); sound(); el.setPointerCapture?.(e.pointerId); down(); }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, (e) => { e.preventDefault(); up(); }); };
-  hold($('ts'), swingStart, swingEnd);
+  // (the tap counts from the moment the finger lands, not from when it lifts)
+  $('ts').addEventListener('pointerdown', (e) => { e.preventDefault(); sound(); swingTap(); });
   $('tc').onclick = () => { if (gMode === 1) setClub((club + 1) % CLUBS.length); };
   $('tw').onclick = () => { if (gMode === 1) walkOff(); else if (gMode === 0) toBall(1.2); };
   $('tfl').onclick = () => toggleFly();

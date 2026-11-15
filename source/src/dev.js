@@ -8,7 +8,7 @@ window.DF = {
   hole: (n, play) => loadHole(n, play), get loading() { return loading; }, get HN() { return HN; },
   // a robot plays the hole out: always the suggested club, aim and swing. Returns what happened on each stroke
   auto: (max = 14) => { const log = []; golfReset(); glT = 1;
-    for (let k = 0; k < max && !holed; k++) { glT = 1; const c = CLUBS[club][0], d = pinD, l = LIES[lieNow]; charge = pRef; swingEnd(); for (let i = 0; i < 4000 && gMode === 2; i++) tick(1 / 60); glT = 1; log.push(`${c} from ${l} ${(d * 1.0936).toFixed(0)}yd`); }
+    for (let k = 0; k < max && !holed; k++) { glT = 1; const c = CLUBS[club][0], d = pinD, l = LIES[lieNow]; strike(pRef, 0); for (let i = 0; i < 4000 && gMode === 2; i++) tick(1 / 60); glT = 1; log.push(`${c} from ${l} ${(d * 1.0936).toFixed(0)}yd`); }
     return { strokes, holed, par: PAR, log }; },
   look: (x, y, z, tx, ty, tz, f = true) => { golfRoam(); fly = f; onG = !f; lookAt(x, y, z, tx, ty, tz); F[EXA] = 1; },
   pose: (i) => { golfRoam(); goPose(i); tick(0); F[EXA] = 1; },
@@ -20,8 +20,8 @@ window.DF = {
   sound, step, thud, mute,
   // golf: start the hole, put the ball somewhere, swing with a given power, and read the state of play
   golf: { reset: () => golfReset(), toBall: (d) => toBall(d), place: (x, z) => { placeBall(x, z); toBall(0.01); }, setClub: (c) => setClub(c), aim: (a) => { aimYaw = a; },
-    swing: (p) => { glT = 1; charge = p; swingEnd(); }, start: () => swingStart(), end: () => swingEnd(),
-    get state() { return { mode: gMode, strokes, club: CLUBS[club][0], lie: LIES[lieNow], pinD, pRef, aim: aimYaw, holed, ball: [B[0], B[1], B[2]], moving: B[6], charge, glT }; } },
+    swing: (p, e = 0) => { glT = 1; strike(p, e); }, tap: () => swingTap(),
+    get state() { return { mode: gMode, strokes, club: CLUBS[club][0], lie: LIES[lieNow], pinD, pRef, aim: aimYaw, holed, ball: [B[0], B[1], B[2]], moving: B[6], swPh, swU, swP, glT }; } },
   // draw calls and triangles of one frame
   count: () => {
     const P = GPURenderPassEncoder.prototype, di = P.drawIndexed, d = P.draw; let calls = 0, tris = 0;

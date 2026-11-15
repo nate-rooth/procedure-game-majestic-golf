@@ -90,11 +90,12 @@ fn kar(c: vec3f) -> vec4f { let w = 1. / (1. + max(c.r, max(c.g, c.b))); return 
 `;
 
 // ---------------------------------------------------------------- shared scene code
-// Light: a low golden sun (SUNC) over the sea, a clear evening sky (skyc), thin sea haze and a little mist that
-// pools over the marsh.
+// Light: the sun (sunc) over the sea, the sky (skyc), thin sea haze and a little mist that pools over the marsh.
+// g.mis.w says how warm the light is: 1 at sunrise and sunset, when the sun is low and golden, less as it climbs
+// and the day turns clear and blue.
 const S_G = S_SS + /*wgsl*/`
 struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f };
-const SUNC = vec3f(4.8, 2.9, 1.3);
+fn sunc() -> vec3f { return mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w); }
 const TAU = 6.2831853;
 const LOW = ${LV > 1};
 const FA = .0005;
@@ -107,12 +108,13 @@ fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(.06711056
 fn hs(x: f32) -> f32 { return fract(sin(x * 127.1) * 43758.5453); }
 fn fin(c: vec3f) -> vec4f { return vec4f(min(max(c, vec3f(0.)), vec3f(40.)), 1.); }
 fn azi(rd: vec3f, sun: vec3f) -> f32 { return .5 + .5 * dot(normalize(rd.xz + vec2f(1e-5, 0.)), normalize(sun.xz)); }
-// the sky without sun or clouds: gold low towards the sun, rose and lavender away from it, blue overhead
+// the sky without sun or clouds. Low sun: gold towards it, rose and lavender away from it, deep blue overhead.
+// High sun: pale at the horizon, clear blue above
 fn skyc(rd: vec3f, sun: vec3f) -> vec3f {
-  let y = sat(rd.y); let a = azi(rd, sun); let gl = a * a * a;
-  let hz = mix(vec3f(.40, .40, .52), vec3f(1.6, .82, .34), gl);
-  let md = mix(vec3f(.13, .26, .58), vec3f(.50, .42, .44), gl * .7);
-  return mix(mix(hz, md, ss(0., .24, y)), vec3f(.04, .115, .38), ss(.1, .85, y));
+  let y = sat(rd.y); let a = azi(rd, sun); let gl = a * a * a; let w = g.mis.w;
+  let hz = mix(mix(vec3f(.72, .84, 1.02), vec3f(.40, .40, .52), w), mix(vec3f(1.05, 1.02, .95), vec3f(1.6, .82, .34), w), gl);
+  let md = mix(mix(vec3f(.24, .44, .88), vec3f(.13, .26, .58), w), mix(vec3f(.44, .58, .92), vec3f(.50, .42, .44), w), gl * .7);
+  return mix(mix(hz, md, ss(0., .24, y)), mix(vec3f(.075, .21, .62), vec3f(.04, .115, .38), w), ss(.1, .85, y));
 }
 // haze density at height y, and its optical depth along a ray
 fn fdens(y: f32) -> f32 { return (FA + FB * exp(min((g.fogp.x - y) / FH, 2.5))) * g.fogp.y; }
@@ -122,7 +124,7 @@ fn ftau(ro: vec3f, rd: vec3f, d: f32) -> f32 {
   return (FA * d + FB * exp(min((g.fogp.x - ro.y) / FH, 2.5)) * i) * g.fogp.y;
 }
 // colour of the skylight the haze scatters towards the eye (the sun's share is added by the light shaft pass)
-fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); return mix(vec3f(.27, .32, .46), vec3f(.60, .40, .24), a * a * a) * (1. + .3 * sat(rd.y)); }
+fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); let w = g.mis.w; return mix(mix(vec3f(.50, .60, .78), vec3f(.27, .32, .46), w), mix(vec3f(.82, .82, .80), vec3f(.60, .40, .24), w), a * a * a) * (1. + .3 * sat(rd.y)); }
 // how strongly haze throws sunlight forward
 fn phase(mu: f32) -> f32 { let k = 1.4 - 1.25 * mu; return .06 + .10 / (k * sqrt(k)); }
 `;
@@ -157,7 +159,7 @@ fn cmap(p: vec2f) -> vec4f { return textureSampleLevel(tC, sC, p / 480. + .5, 0.
 fn open(p: vec3f) -> f32 { return mix(1. - .6 * gmap(p).r, 1., ss(4., 14., p.y - cmap(p.xz).r)); }
 fn amb(n: vec3f, o: f32) -> vec3f {
   let up = n.y * .5 + .5; let sd = sat(dot(n.xz, normalize(g.sun.xz)) * .5 + .5);
-  let sky = mix(vec3f(.20, .29, .50), vec3f(.60, .44, .30), sd * sd * (1. - .5 * up));
+  let w = g.mis.w; let sky = mix(mix(vec3f(.27, .38, .62), vec3f(.20, .29, .50), w), mix(vec3f(.50, .52, .56), vec3f(.60, .44, .30), w), sd * sd * (1. - .5 * up));
   return mix(vec3f(.085, .075, .052), sky, up * up * (3. - 2. * up)) * o;
 }
 fn fog(c: vec3f, wp: vec3f) -> vec3f {
@@ -182,8 +184,9 @@ fn clouds(rd: vec3f, sun: vec3f) -> vec4f {
   // thinner towards the sun means lit from there
   let d2 = fbm(vec3f((q + normalize(sun.xz) * .3) * .5 + w, sd), 3);
   let lit = sat(.55 + (d0 - d2) * 3.5); let a = azi(rd, sun); let a2 = a * a;
-  let warm = mix(vec3f(.85, .60, .52), vec3f(2.0, 1.2, .62), a2);
-  let cool = mix(vec3f(.26, .27, .40), vec3f(.55, .38, .38), a2);
+  let wm = g.mis.w;
+  let warm = mix(vec3f(1.5, 1.46, 1.4), mix(vec3f(.85, .60, .52), vec3f(2.0, 1.2, .62), a2), wm);
+  let cool = mix(vec3f(.52, .58, .72), mix(vec3f(.26, .27, .40), vec3f(.55, .38, .38), a2), wm);
   let cc = max(cu, ci);
   return vec4f(mix(mix(cool, warm, lit), warm, .6 * ci / (cc + 1e-3)), cc * .88);
 }
@@ -237,7 +240,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   // the ball's own small shadow
   let bs = 1. - .55 * ss(.11, .02, distance(p, g.ball.xz)) * ss(.6, .0, g.ball.y - i.wp.y);
-  let E = SUNC * shadow9(i.wp + n0 * .12) * bs;
+  let E = sunc() * shadow9(i.wp + n0 * .12) * bs;
   let ndl = sat(dot(N, L)); let ndv = sat(dot(N, V));
   var c = alb * (E * ndl + amb(N, open(i.wp)) * mix(.5 + .5 * ss(.15, .6, hgt), 1., turf) * (.6 + .4 * bs));
   // sheen of cut grass against the light, glints on sand, and the sky mirrored in wet sand
@@ -314,7 +317,7 @@ fn tri(p: vec3f, n: vec3f) -> TP {
   }
   let N = normalize(qrot(i.q, normalize(on + (A.n * .5 + B.n * .8 + C.n * .5 * ss(40., 8., dist)) * bump)));
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
-  let E = SUNC * shadow9(i.wp + n0 * .15);
+  let E = sunc() * shadow9(i.wp + n0 * .15);
   let ndl = sat(dot(N, L));
   let ao = select(i.ao * i.ao, 1., mat > 7u);
   var c = alb * (E * ndl + amb(N, open(i.wp)) * ao * mix(.4 + .6 * ss(.15, .6, hgt), 1., step(7.5, f32(mat))));
@@ -417,7 +420,7 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   else { alb = vec3f(.66, .030, .026) * (.8 + .2 * sin(i.uv.y * 9.)); tk = .6; }
   alb *= .75 + .5 * hs(sd * 13.7);
   let n = normalize(i.n); let V = normalize(g.cam.xyz - i.wp); let L = g.sun.xyz;
-  let E = SUNC * shadow4(i.wp + L * .25);
+  let E = sunc() * shadow4(i.wp + L * .25);
   let ndl = dot(n, L); let dif = sat(ndl * .6 + .4);
   let o = open(i.wp) * i.ao;
   // lit side, light shining through from behind, skylight from above and a little from below
@@ -448,7 +451,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) rd: vec3f };
   let cl = clouds(rd, sun);
   c = mix(c, cl.rgb, cl.a);
   let mu = max(dot(rd, sun), 0.);
-  c += SUNC * (ss(.99962, .99985, mu) * 12. + pow(mu, 900.) * .8 + pow(mu, 60.) * .1 + pow(mu, 8.) * .015) * (1. - .85 * cl.a);
+  c += sunc() * (ss(.99962, .99985, mu) * 12. + pow(mu, 900.) * .8 + pow(mu, 60.) * .1 + pow(mu, 8.) * .015) * (1. - .85 * cl.a);
   // the far shore across the marsh: a low line of trees, none out to sea
   let hx = normalize(rd.xz + vec2f(1e-5, 0.)); let an = atan2(hx.y, hx.x); let cs = vec2f(cos(an), sin(an));
   let land = ss(-.15, .45, -hx.y);
@@ -507,8 +510,8 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   rf = mix(rf, vec3f(.030, .046, .028), wall * .2);
   let sh = shadow1(wp);
   let mu = max(dot(R, g.sun.xyz), 0.);
-  rf += SUNC * (pow(mu, 420.) * 22. + pow(mu, 48.) * .15) * (1. - wall) * (.25 + .75 * sh) * (1. - .7 * cl.a);
-  let lit = SUNC * sh * .26 + amb(vec3f(0., 1., 0.), 1.);
+  rf += sunc() * (pow(mu, 420.) * 22. + pow(mu, 48.) * .15) * (1. - wall) * (.25 + .75 * sh) * (1. - .7 * cl.a);
+  let lit = sunc() * sh * .26 + amb(vec3f(0., 1., 0.), 1.);
   // the body of the water: clear green over the shallows, deep blue-green further out; brown in the creeks
   var body = mix(vec3f(.07, .24, .21), vec3f(.008, .05, .075), ss(0., 3.2, dep));
   body = mix(mix(vec3f(.060, .070, .038), vec3f(.016, .028, .022), ss(0., 1.5, dep)), body, ex) * lit;
@@ -541,7 +544,7 @@ fn quad(i: u32) -> vec2f { return vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.; }
   let fade = ss(B * .5, B * .3, d) * ss(.4, 1.5, d) * min(1., sz / (d * .0012));
   let tw = .55 + .45 * sin(t * (2. + a.w * 5.) + a.x * 100.);
   // motes show where they drift through sunlight
-  o.col = SUNC * shadow1(p) * phase(dot(rd, g.sun.xyz)) * 1.6 * (fade * tw * exp(-ftau(g.cam.xyz, rd, d)));
+  o.col = sunc() * shadow1(p) * phase(dot(rd, g.sun.xyz)) * 1.6 * (fade * tw * exp(-ftau(g.cam.xyz, rd, d)));
   return o;
 }
 @fragment fn fsMote(i: VO) -> @location(0) vec4f { let m = ss(1., .2, length(i.uv)); return vec4f(min(i.col * m * m, vec3f(8.)), 0.); }
@@ -562,8 +565,8 @@ struct VB { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
   let rr = dot(i.uv, i.uv); if (rr > 1.) { discard; }
   let n = normalize(g.right.xyz * i.uv.x + g.up.xyz * i.uv.y - g.fwd.xyz * sqrt(1. - rr));
   let L = g.sun.xyz; let ndl = sat(dot(n, L) * .8 + .2);
-  var c = vec3f(.82, .82, .80) * (SUNC * i.sh * ndl + amb(n, 1.) * 1.3);
-  c += SUNC * i.sh * pow(sat(dot(n, normalize(L - g.fwd.xyz))), 60.) * .5;
+  var c = vec3f(.82, .82, .80) * (sunc() * i.sh * ndl + amb(n, 1.) * 1.3);
+  c += sunc() * i.sh * pow(sat(dot(n, normalize(L - g.fwd.xyz))), 60.) * .5;
   return fin(c);
 }
 // lines: the tracer behind the ball, the aiming arc, the ring where it should land. Built on the CPU as triangles;
@@ -595,7 +598,7 @@ struct VF { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
   var alb = mix(mix(vec3f(.62, .62, .60), vec3f(.30, .32, .35), ss(.0, .5, n.y)), vec3f(.03), ss(.82, .95, i.sp));
   if (i.k > .5) { alb = mix(vec3f(.20, .17, .14), vec3f(.085, .075, .07), ss(.5, .9, i.sp)); }
   let L = g.sun.xyz;
-  let c = alb * (SUNC * (sat(dot(n, L)) * .8 + sat(-dot(n, L)) * .15) + amb(n, 1.) * 1.2);
+  let c = alb * (sunc() * (sat(dot(n, L)) * .8 + sat(-dot(n, L)) * .15) + amb(n, 1.) * 1.2);
   return fin(fog(c, i.wp));
 }
 `;
@@ -635,7 +638,7 @@ const W_RAYS = S_G + W_FS + /*wgsl*/`
   }
   // past the marched stretch the air is taken as sunlit
   acc += exp(-tau) * (1. - exp(-max(ftau(ro + rd * tm, rd, dmax - tm), 0.))) * .5;
-  return vec4f(min(SUNC * (phase(dot(rd, g.sun.xyz)) * acc * g.mis.y), vec3f(30.)), zl);
+  return vec4f(min(sunc() * (phase(dot(rd, g.sun.xyz)) * acc * g.mis.y), vec3f(30.)), zl);
 }
 `;
 // depth-aware 3x3 blur of the half-res shafts (hides the sampling dither)
