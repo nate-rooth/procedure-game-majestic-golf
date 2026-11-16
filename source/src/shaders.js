@@ -312,10 +312,27 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   if (i.c.z > 0. && g.res.x > 0.) { sc *= 1. - ss(i.c.z * .75, i.c.z, distance(i.a.xyz, g.cam.xyz) / g.mis.z); }
   // a level of detail that is only fading its foliage in or out (negative fade) draws no trunk
   if (i.c.w < 0.) { sc = 0.; }
-  let l = qrot(i.b, i.p * sc);
+  // Animals: the legs swing from the hip as one walks, and a deer lowers its neck from the shoulder to graze.
+  // For them i.c.z is below zero and carries three numbers: the point in the stride (0..1), how long the stride
+  // is (0..7) and how far down the head is (0..31). Which part a vertex belongs to is the value next to its normal
+  var p = i.p; var nn = i.n.xyz; let mt = u32(i.c.y + .5) & 15u;
+  if ((mt == 13u || mt == 14u) && i.c.z < 0.) {
+    let v = -i.c.z - 1.; let hd = floor(v / 16.); let r = v - 16. * hd; let k = floor(r / 2.); let ph = r - 2. * k; let ax = i.n.w;
+    if (mt == 14u && abs(ax - .4) < .05) {            // a deer's leg: the diagonal pairs move together
+      let zf = select(-.4, .36, p.z > 0.); let a = sin((ph + select(0., .5, (p.x > 0.) == (p.z > 0.))) * TAU) * k / 7. * .6;
+      let d = vec2f(p.y - .66, p.z - zf); p.y = .66 + d.x * cos(a) - d.y * sin(a); p.z = zf + d.x * sin(a) + d.y * cos(a);
+    } else if (mt == 14u && (abs(ax - .9) < .04 || ax < .25)) {   // its neck, head, ears and antlers
+      let a = hd / 31. * 2.; let c = cos(a); let s = sin(a); let d = vec2f(p.y - .86, p.z - .42);
+      p.y = .86 + d.x * c - d.y * s; p.z = .42 + d.x * s + d.y * c; nn = vec3f(nn.x, nn.y * c - nn.z * s, nn.y * s + nn.z * c);
+    } else if (mt == 13u && abs(ax - .3) < .04) {     // a peacock's leg
+      let a = sin((ph + select(0., .5, p.x > 0.)) * TAU) * k / 7. * .6; let d = vec2f(p.y - .42, p.z);
+      p.y = .42 + d.x * cos(a) - d.y * sin(a); p.z = d.x * sin(a) + d.y * cos(a);
+    }
+  }
+  let l = qrot(i.b, p * sc);
   // (trees sway in the wind; things that were built, and animals, do not)
-  let w = i.a.xyz + l + tsway(i.a.xyz, l.y) * select(1., 0., (u32(i.c.y + .5) & 15u) > 7u);
-  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w; o.on = i.n.xyz;
+  let w = i.a.xyz + l + tsway(i.a.xyz, l.y) * select(1., 0., mt > 7u);
+  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, nn); o.op = i.p * i.a.w; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
   return o;
 }
@@ -457,6 +474,7 @@ fn leaf(p: vec2f, sd: f32, lim: f32, e: f32) -> vec2f {
 // the shape drawn on a card: coverage and a tone that varies across it. px = size of a pixel in pattern units
 fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   let x = abs(uv.x - .5) * 2.; let v = uv.y;
+  if (kind == 18u || (kind == 17u && r > .99)) { return vec2f(ss(1., .4, length((uv - .5) * 2.)) * .95, 0.); }   // the shadow under an animal: a soft dark oval
   if (kind == 1u || kind == 6u || kind == 13u || kind == 14u || kind == 16u) {   // sprays of leaves: two overlapping layers
     let n = select(6., 4., kind != 1u && kind != 14u && kind != 16u);
     let a = leaf(uv * n, r * 91. + 1., n - 1., px * n); let b = leaf(uv * n - .5, r * 57. + 2., n - 2., px * n);
@@ -491,6 +509,12 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   let px = max(max(fwidth(i.uv.x), fwidth(i.uv.y)), 1e-4);
   let kind = u32(i.m.y + .5) >> 4u; let sd = i.m.x; let v = i.uv.y;
   let pt = pat(kind, i.uv, i.rn, px);
+  if (kind == 18u || (kind == 17u && i.rn > .99)) {   // (the shadow: no light on it, and only as dark as the sun is strong)
+    let a = pt.x * abs(i.m.w) * sat(g.sun.y * 5.) * (1. - .6 * g.th.y) * (.3 + .7 * shadow4(i.wp + vec3f(0., .3, 0.)));   // (fainter where a tree already shades the ground)
+    // (stippled: a share of its pixels drawn dark, the rest left alone, so it looks the same on every graphics card)
+    if (ign(i.cp.xy) >= a) { discard; }
+    return vec4f(fog(vec3f(.004, .007, .005), i.wp), 1.);
+  }
   var alb = vec3f(0.); var tk = 1.;
   if (kind == 1u) { alb = mix(vec3f(.024, .054, .017), vec3f(.062, .100, .028), pt.y); tk = .6; }   // live oak: dark, leathery
   else if (kind == 3u) { alb = mix(vec3f(.040, .090, .022), vec3f(.130, .165, .048), v * v) * (.7 + .6 * hs(i.rn * 7.)); tk = .8; }

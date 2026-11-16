@@ -4,7 +4,7 @@
 
 There are six courses, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges; **Longleaf**, an old sandhills course of tall pines, sand and crowned greens; **Willow Bend**, the friendly course down the street; and **Mor Bagh**, an old course among tombs and thorn scrub, with peacocks and spotted deer.
 
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 186 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 190 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -137,7 +137,7 @@ Par 35, 2,738 yards.
 
 ## Mor Bagh
 
-"The peacock garden": an old course on flat ground in a hot country, laid out among the tombs of five centuries. The fairways are narrow, between walls of thorn trees and scrub, and the air is hazy. A domed tomb of red stone stands behind the third green and a bigger one behind the last; there are small pavilions and lengths of ruined wall beside other holes. Peacocks wander the edges of the fairways (one by every tee, one with its fan up near every green, more round the ruins), and small herds of spotted deer graze in the rough. You will hear the peacocks.
+"The peacock garden": an old course on flat ground in a hot country, laid out among the tombs of five centuries. The fairways are narrow, between walls of thorn trees and scrub, and the air is hazy. A domed tomb of red stone stands behind the third green and a bigger one behind the last; there are small pavilions and lengths of ruined wall beside other holes. Peacocks stroll the edges of the fairways (one by every tee, one with its fan up near every green, more round the ruins), and small herds of spotted deer graze in the rough. You will hear the peacocks.
 
 | # | Hole | Par | Yards | |
 |---|---|---|---|---|
@@ -153,12 +153,13 @@ Par 35, 2,738 yards.
 
 Par 35, 2,986 yards.
 
-The animals take no notice of you, and a ball goes through them.
+The animals are alive. Deer graze with their heads down, look up, wander a few yards and graze again. Walk up to them, or land a ball near them, and the whole herd bolts, a stag with it, and settles somewhere else. Peacocks stroll, stop and step aside when you come close; one with its fan up stays where it is and turns slowly to show it. A ball still goes through them.
 
 | | |
 |---|---|
 | ![The tomb behind the third green](screenshots/bagh-tomb.jpg) | ![Spotted deer in the shade](screenshots/bagh-deer.jpg) |
 | ![A peacock with its fan up](screenshots/bagh-peacock.jpg) | ![The last green and the great tomb at sunset](screenshots/bagh-home.jpg) |
+| ![A herd grazing, one keeping watch](screenshots/bagh-graze.jpg) | ![Deer on the move](screenshots/bagh-walk.jpg) |
 
 ## What's on the island
 
@@ -282,7 +283,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. The animals of Mor Bagh were watched by script: left alone for two minutes they graze about half the time, drift a few yards and never leave dry ground; walked up to, every deer of a herd was running within a second and they resettled 32 to 39 metres away. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
 
 With all six courses in, the robot played all 54 holes in one sitting and holed out on every one: 32, 32, 31, 34, 26 and 29 strokes against pars of 33, 34, 34, 35, 35 and 35.
 
@@ -310,7 +311,8 @@ Address switches: `?course=1` or `?course=2` opens on that course, `?hole=1` to 
 | [`source/src/golf.js`](source/src/golf.js) | The ball, the clubs, the swing, the shot camera and the score |
 | [`source/src/book.js`](source/src/book.js) | The yardage book: hole maps, distances and greens |
 | [`source/src/shaders.js`](source/src/shaders.js) | The look: light, sky, clouds, sea, sand, turf, foliage (WGSL shader code) |
-| [`source/src/birds.js`](source/src/birds.js) | Gulls and pelicans |
+| [`source/src/birds.js`](source/src/birds.js) | Gulls, pelicans and hawks |
+| [`source/src/beasts.js`](source/src/beasts.js) | What the deer and the peacocks do |
 | [`source/src/main.js`](source/src/main.js) | The renderer, the camera, walking and flying, the controls and the menu |
 | [`source/src/audio.js`](source/src/audio.js) | The soundscape |
 | [`source/src/quality.js`](source/src/quality.js) | The detail levels and the seed |

@@ -163,7 +163,8 @@ const ibMotes = buf(motes, BU.VERTEX), nMote = motes.length / 4;
   }
   Q.submit([e.finish()]);
 }
-const BIRDS = makeBirds();
+const BIRDS = makeBirds(), BEASTS = makeBeasts();
+const isBeast = (k) => MODELS[k].name === 'deer' || MODELS[k].name === 'peacock';   // (they move: no baked shadow for them)
 
 // ---------------------------------------------------------------- what each hole has to itself
 // T: its terrain, Wd: its plants, BD: its trees (instance records), SUN: where its sun stands
@@ -221,16 +222,16 @@ async function buildHole(n) {
     r.setPipeline(pTerrSh); r.setVertexBuffer(0, vbTerrain); r.setIndexBuffer(ibTerrain, 'uint32'); r.drawIndexed(NTI);
     const lod = LV ? 1 : 0;
     r.setPipeline(pSolidSh); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32'); r.setVertexBuffer(1, ibBig);
-    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MS[o]) r.drawIndexed(MS[o], c, MS[o + 1], MS[o + 2], MST[k]); }
+    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MS[o] && !isBeast(k)) r.drawIndexed(MS[o], c, MS[o + 1], MS[o + 2], MST[k]); }
     r.setPipeline(pCardSh); r.setVertexBuffer(0, vbCards); r.setIndexBuffer(ibCards, 'uint32'); r.setVertexBuffer(1, ibBig);
-    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MC[o]) r.drawIndexed(MC[o], c, MC[o + 1], MC[o + 2], MST[k]); }
+    for (let k = 0; k < NM; k++) { const o = (k * 3 + lod) * 3, c = MST[k + 1] - MST[k]; if (c && MC[o] && !isBeast(k)) r.drawIndexed(MC[o], c, MC[o + 1], MC[o + 2], MST[k]); }
     if (!LV) for (const g of Wd.groups) if (MODELS[g.m].name === 'oats') { const o = g.m * 9; r.setVertexBuffer(1, g.buf); r.drawIndexed(MC[o], g.n, MC[o + 1], MC[o + 2], 0); }
     r.end();
     Q.submit([e.finish()]);
   }
   for (const g of Wd.groups) g.data = 0; // the GPU has its own copies now
   Wd.gm = T.vb = T.ib = T.cm = 0;
-  BIRDS.reset(); setPoses(); golfHole();
+  BIRDS.reset(); BEASTS.reset(); setPoses(); golfHole();
 }
 
 // ---------------------------------------------------------------- render targets (rebuilt on resize)
@@ -600,7 +601,7 @@ function tick(dt) {
   const up = (F[CY] - gh(F[CX], F[CZ]) - 5) / 15, ex = 1 + 0.6 * coverAt(F[CX], F[CZ]) * (1 - (up < 0 ? 0 : up > 1 ? 1 : up));
   F[EXA] += (ex - F[EXA]) * (1 - exp(-dt * 0.9));
   golfTick(dt);
-  BIRDS.update(dt);
+  BIRDS.update(dt); BEASTS.update(dt);
 }
 
 // ---------------------------------------------------------------- input

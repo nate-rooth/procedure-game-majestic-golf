@@ -17,7 +17,7 @@ window.DF = {
   pose: (i) => { golfRoam(); goPose(i); tick(0); F[EXA] = 1; },
   hold: () => { dynT = -Infinity; },          // keep the resolution fixed
   hideMenu: () => { ui(false); },
-  gh, wdepth, coverAt, surfAt, simShot, get T() { return T; },
+  gh, wdepth, coverAt, surfAt, simShot, get T() { return T; }, BEASTS,
   // where the things of one kind stand on this hole (by the name its model was baked under)
   find: (name) => { const out = []; for (let m = 0; m < MODELS.length; m++) if (MODELS[m].name === name) for (let i = MST[m]; i < MST[m + 1]; i++) out.push([BD[i * 12], BD[i * 12 + 1], BD[i * 12 + 2]]); return out; },
   get size() { return [W, H]; },

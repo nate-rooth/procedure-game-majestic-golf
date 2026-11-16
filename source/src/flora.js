@@ -298,33 +298,38 @@ function genTomb(v) {
   const sd = rr(0, 50); for (let k = 0; k < 7; k++) { const x0 = -5.6 + k * 1.6, hh = 2.2 + 3.2 * fbm2(k * 0.7 + sd, 1.3, 2, 80) + (abs(k - 3) < 2 ? 1.6 : 0); box(x0, x0 + 1.6, -1, hh, -0.5, 0.5, 1); }
   return { mesh: [m], r: 5.6, h: 6, cr: 6 };
 }
-// A peacock, its train trailing behind it, or (fan) raised in a half circle. The value next to the normal:
-// 1 the blue of neck and breast, 0.6 the green of the train, 0.3 legs and beak. It faces +z
+// The soft shadow an animal stands on: a card flat on the ground under it (animals move, so they are left out of the
+// shadows baked into a hole). It is told apart from other cards by its random number, set to 0.999
+const blob = (z0, len, wid) => ({ b: [0, 0.05, z0], d: [0, 0, 1], s: [1, 0, 0], len, wid, imp: 0, fix: 1, o: { rnd: 0.999, nb: [0, 1, 0], nk: 1, ao0: 1, ao1: 1, sw0: 0, sw1: 0 } });
+// A peacock, its train trailing behind it, or (fan) raised in a half circle. The value stored next to the normal says
+// what a part is, for its colour and for how it moves: 1 the blue of neck and breast, 0.6 the green of the train,
+// 0.3 a leg (the vertex shader swings it from the hip), 0.2 the beak. It faces +z
 function genPeacock(fan) {
-  const m = new Mesh(), cards = [];
+  const m = new Mesh(), cards = [blob(fan ? -0.55 : -1.5, fan ? 1.1 : 2.1, fan ? 1.5 : 0.6)];
   m.add(icosphere(1, (x, y, z) => [x * 0.16, y * 0.17 + 0.52, z * 0.29 - 0.02, 1]));
   m.tube([[0, 0.6, 0.2], [0, 0.82, 0.3], [0, 0.98, 0.3], [0, 1.04, 0.35]], (k) => [0.07, 0.05, 0.04, 0.034][k], 6, true, () => 1);
   m.add(icosphere(1, (x, y, z) => [x * 0.045, y * 0.045 + 1.05, z * 0.06 + 0.39, 1]));
-  m.tube([[0, 1.04, 0.44], [0, 1.03, 0.5]], (k) => [0.015, 0.004][k], 4, true, () => 0.3);
+  m.tube([[0, 1.04, 0.44], [0, 1.03, 0.5]], (k) => [0.015, 0.004][k], 4, true, () => 0.2);
   for (const s of [-1, 1]) m.tube([[s * 0.07, 0.42, 0], [s * 0.07, 0.2, 0.03], [s * 0.07, 0, 0]], 0.014, 4, true, () => 0.3);
-  if (fan) cards.push({ b: [0, 0.42, -0.2], d: [0, 0.97, -0.24], s: [1, 0, 0], len: 1.15, wid: 2.3, imp: 0, fix: 1, o: { nb: [0, 0.3, 1], nk: 0.3, ao0: 1, ao1: 1, sw0: 0, sw1: 0.1 } });
+  if (fan) cards.push({ b: [0, 0.42, -0.2], d: [0, 0.97, -0.24], s: [1, 0, 0], len: 1.15, wid: 2.3, imp: 0, fix: 1, o: { rnd: 0.5, nb: [0, 0.3, 1], nk: 0.3, ao0: 1, ao1: 1, sw0: 0, sw1: 0.1 } });
   else m.tube([[0, 0.54, -0.24], [0, 0.34, -0.75], [0, 0.14, -1.3], [0, 0.04, -1.9]], (k, an) => [0.12, 0.17, 0.15, 0.03][k] * (0.4 + 0.6 * abs(cos(an))), 6, true, () => 0.6);
   return { mesh: [m], cards, r: 0.3, h: 1.1, cr: 0.6 };
 }
-// A spotted deer: grazing or standing, a hind or (stag) with antlers. Next to the normal: 1 body, 0.4 legs, 0.2 antlers
-function genDeer(graze, stag) {
-  const m = new Mesh(), hb = 0.78;
+// A spotted deer, standing: a hind, or (stag) with antlers. Next to the normal: 1 body, 0.9 neck, head and ears (the
+// vertex shader lowers them from the shoulder, to graze), 0.8 tail, 0.4 a leg (it swings from the hip), 0.2 antlers
+// (which go with the head). The shader has the hip, shoulder and leg positions used here: change both together
+function genDeer(stag) {
+  const m = new Mesh(), hb = 0.78, nk = [[0, hb + 0.08, 0.42], [0, hb + 0.38, 0.6], [0, hb + 0.6, 0.66]], hd = nk[2];
   m.add(icosphere(2, (x, y, z) => [x * 0.24, y * 0.26 + hb, z * 0.56, 1]));
-  const nk = graze ? [[0, hb + 0.06, 0.42], [0, hb - 0.12, 0.72], [0, 0.36, 0.93]] : [[0, hb + 0.08, 0.42], [0, hb + 0.38, 0.6], [0, hb + 0.6, 0.66]], hd = nk[2], fw = graze ? [-0.1, 0.2] : [-0.04, 0.22];
-  m.tube(nk, (k) => [0.13, 0.09, 0.07][k], 6, true, () => 1);
-  m.tube([[0, hd[1], hd[2] - 0.05], [0, hd[1] + fw[0] * 0.5, hd[2] + fw[1] * 0.5], [0, hd[1] + fw[0], hd[2] + fw[1]]], (k) => [0.075, 0.06, 0.032][k], 6, true, () => 1);
+  m.tube(nk, (k) => [0.13, 0.09, 0.07][k], 6, true, () => 0.9);
+  m.tube([[0, hd[1], hd[2] - 0.05], [0, hd[1] - 0.02, hd[2] + 0.11], [0, hd[1] - 0.04, hd[2] + 0.22]], (k) => [0.075, 0.06, 0.032][k], 6, true, () => 0.9);
   for (const s of [-1, 1]) {
-    m.tube([[s * 0.06, hd[1] + 0.05, hd[2] - 0.03], [s * 0.15, hd[1] + 0.16, hd[2] - 0.07]], (k) => [0.035, 0.012][k], 4, true, () => 1);
+    m.tube([[s * 0.06, hd[1] + 0.05, hd[2] - 0.03], [s * 0.15, hd[1] + 0.16, hd[2] - 0.07]], (k) => [0.035, 0.012][k], 4, true, () => 0.9);
     for (const zf of [0.36, -0.4]) m.tube([[s * 0.12, hb - 0.12, zf], [s * 0.12, 0.38, zf + (zf > 0 ? 0.02 : -0.05)], [s * 0.12, 0, zf]], (k) => [0.06, 0.03, 0.022][k], 5, true, () => 0.4);
     if (stag) { m.tube([[s * 0.05, hd[1] + 0.08, hd[2] - 0.04], [s * 0.16, hd[1] + 0.35, hd[2] - 0.12], [s * 0.2, hd[1] + 0.62, hd[2] - 0.02]], 0.014, 4, true, () => 0.2); m.tube([[s * 0.13, hd[1] + 0.27, hd[2] - 0.1], [s * 0.2, hd[1] + 0.36, hd[2] + 0.06]], 0.011, 4, true, () => 0.2); }
   }
   m.tube([[0, hb + 0.08, -0.5], [0, hb - 0.06, -0.6]], (k) => [0.035, 0.015][k], 4, true, () => 0.8);
-  return { mesh: [m], r: 0.35, h: 1.4, cr: 0.8 };
+  return { mesh: [m], cards: [blob(-0.8, 1.65, 0.9)], r: 0.35, h: 1.4, cr: 0.8 };
 }
 // a boulder
 function genRock() {
@@ -359,8 +364,8 @@ function makeModels() {
     house: () => reg(3, (i) => bake(genHouse(i), 11, 0, 'house', ALL)),
     kikar: () => reg(4, (i) => bake(genBroad(mix(5, 8.5, (i + rnd()) / 4), KIKAR), 3, 6, 'kikar', TL)),
     tomb: () => reg(3, (i) => bake(genTomb(i), 12, 0, 'tomb', ALL)),
-    peacock: () => [bake(genPeacock(0), 13, 0, 'peacock', ML), bake(genPeacock(1), 13, 17, 'peacock', ML)],
-    deer: () => [bake(genDeer(1, 0), 14, 0, 'deer', ML), bake(genDeer(0, 0), 14, 0, 'deer', ML), bake(genDeer(0, 1), 14, 0, 'deer', ML)],
+    peacock: () => [bake(genPeacock(0), 13, 18, 'peacock', ML), bake(genPeacock(1), 13, 17, 'peacock', ML)],
+    deer: () => [bake(genDeer(0), 14, 18, 'deer', ML), bake(genDeer(1), 14, 18, 'deer', ML)],
     blackjack: () => reg(4, (i) => bake(genBroad(mix(4.5, 8, (i + rnd()) / 4), SCRUBOAK), 3, 14, 'blackjack', TL)),
     flag: () => [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: () => [bake(genMarker(), 9, 0, 'marker', ML)],
@@ -470,7 +475,7 @@ function growCoast(T, M) {
       for (let hN = 0; hN < 4; hN++) {
         alongAt(rr(0.2, 0.85) * tot); const sd = rnd() < 0.5 ? -1 : 1, off = rr(20, 34), cx = P2[0] - HDZ * sd * off, cz = P2[1] + HDX * sd * off, face = rnd() * TAU, n = ri(3, 6);
         if (sdMown(cx, cz) > -3) continue;
-        for (let k = 0; k < n; k++) beast(M.deer[k === 0 ? 2 : rnd() < 0.6 ? 0 : 1], cx + rr(-6, 6), cz + rr(-6, 6), face + rr(-0.9, 0.9), rr(0.85, 1.05) * (k === 0 ? 1.12 : 1));
+        for (let k = 0; k < n; k++) beast(M.deer[k === 0 ? 1 : (rnd(), 0)], cx + rr(-6, 6), cz + rr(-6, 6), face + rr(-0.9, 0.9), rr(0.85, 1.05) * (k === 0 ? 1.12 : 1));
       }
       const pea = (x, z, fan) => beast(M.peacock[fan ? 1 : 0], x, z, rnd() * TAU, rr(0.95, 1.15));
       pea(TEE[0] + TDX * 14 - TDZ * 7, TEE[1] + TDZ * 14 + TDX * 7, 0);
