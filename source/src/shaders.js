@@ -223,7 +223,9 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   // natural ground: rough grass, marsh mud and cordgrass, sand with a ragged edge
   var alb = mix(vec3f(.040, .066, .022), vec3f(.080, .094, .032), sat(B.a * 1.3 - .15)) * (.75 + .5 * A.b);
   // (on a dry course the rough bleaches to straw)
-  let dry = g.th.z; alb = mix(alb, vec3f(.118, .104, .048) * (.7 + .6 * B.a), dry * .6);
+  // (g.th.z below zero is the opposite of dry: rough kept short and green, like a lawn)
+  let dry = max(g.th.z, 0.); alb = mix(alb, vec3f(.118, .104, .048) * (.7 + .6 * B.a), dry * .6);
+  alb = mix(alb, vec3f(.050, .098, .030) * (.8 + .4 * A.b) * (.9 + .2 * B.a), max(-g.th.z, 0.));
   alb *= mix(vec3f(1.), vec3f(.74, .92, .74), g.th.w);   // (deeper green in the mountains)
   // (inland the ground map's second channel is not marsh: it says how far into a stream this is)
   let inl = g.th.w; let sdw = mix(-9., (gm.g - .5) * 8., inl);
@@ -234,7 +236,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let sandc = mix(vec3f(.33, .265, .185), vec3f(.47, .40, .29), sat(A.a * .6 + C.b * .7 - .1));
   alb = mix(alb, sandc * mix(vec3f(1.), vec3f(.80, .75, .66), inl), sd);   // (inland sand is greyer than a beach)
   // inland: fallen leaves under the trees; over sand, pine straw, in drifts everywhere and thick under the pines
-  alb = mix(alb, mix(vec3f(.070, .046, .024), vec3f(.150, .086, .030), B.a) * (.7 + .6 * A.b), inl * max(ss(.3, .75, gm.r) * .8, sd * ss(.42, .66, A.a + (B.b - .5) * .5) * .7));
+  alb = mix(alb, mix(vec3f(.070, .046, .024), vec3f(.150, .086, .030), B.a) * (.7 + .6 * A.b), inl * max(ss(.3, .75, gm.r) * .8 * (1. - .85 * max(-g.th.z, 0.)), sd * ss(.42, .66, A.a + (B.b - .5) * .5) * .7));   // (a lawn is raked)
   // bare rock where the ground is too steep to hold soil: cliffs and crags, banded like the strata they are cut from
   let rock = ss(.80, .64, n0.y) * (1. - sd);
   alb = mix(alb, mix(vec3f(.085, .082, .080), vec3f(.235, .220, .200), sat(.5 + .5 * sin(i.wp.y * 2.6 + A.b * 7.) * .7 + (B.b - .5))) * mix(vec3f(1.), vec3f(.52, .50, .47), g.th.w), rock);   // (mountain rock is dark)
@@ -339,8 +341,26 @@ fn tri(p: vec3f, n: vec3f) -> TP {
   let A = tri(tp * .35, on); let B = tri(tp * 1.3, on); let C = tri(tp * 4.7, on);
   let hy = i.op.y;
   let hgt = A.h * .5 + B.h * .35 + C.h * .15;
-  var alb = vec3f(.1); var bump = 1.4; var gloss = .05;
-  if (mat == 1u) {            // palmetto: a lattice of old leaf bases, grey-brown
+  var alb = vec3f(.1); var bump = 1.4; var gloss = .05; var glow = 0.;
+  if (mat == 11u) {           // a house: painted boards in one of a few colours, a dark roof, a brick chimney, windows in white frames
+    let sh = fract(i.m.x * 7.31);
+    var wall = vec3f(.56, .53, .44);
+    if (sh > .22) { wall = vec3f(.40, .47, .52); } if (sh > .42) { wall = vec3f(.62, .62, .60); } if (sh > .64) { wall = vec3f(.36, .16, .11); } if (sh > .82) { wall = vec3f(.38, .43, .33); }
+    alb = wall * (.9 + .1 * step(.14, fract(hy * 5.))) * (.9 + .15 * A.c);
+    let isWall = step(.75, i.ao) * step(abs(on.y), .3);
+    let u = select(i.op.x, i.op.z, abs(on.x) > abs(on.z)); let wu = abs(fract(u / 2.7 + .5) - .5) * 2.7; let wv = min(abs(hy - 1.55), abs(hy - 4.25));
+    // (the front door takes the place of the middle window downstairs)
+    let door = step(.5, on.z) * step(abs(i.op.x), .62) * step(hy, 2.15) * isWall; let nodoor = 1. - step(.5, on.z) * step(abs(i.op.x), 1.35) * step(hy, 2.9);
+    let glass = step(wu, .5) * step(wv, .68) * isWall * nodoor * step(.035, wu) * step(.035, wv);
+    alb = mix(alb, vec3f(.66, .66, .63), step(wu, .64) * step(wv, .82) * isWall * nodoor);
+    alb = mix(alb, vec3f(.025, .035, .045), glass);
+    alb = mix(alb, mix(vec3f(.20, .03, .03), vec3f(.03, .07, .16), step(.5, fract(i.m.x * 11.3))), door);
+    alb = mix(alb, mix(vec3f(.055, .05, .048), vec3f(.115, .085, .07), fract(i.m.x * 3.7)) * (.75 + .5 * B.h), step(i.ao, .75) * step(.35, i.ao));
+    alb = mix(alb, vec3f(.26, .11, .075) * (.7 + .5 * B.h), step(i.ao, .35));
+    // (towards evening some of the windows are lit)
+    glow = glass * g.mis.w * .55 * step(.62, hs(floor(u / 2.7 + .5) * 3.1 + floor(hy / 2.8) * 7.7 + i.m.x * 91.)) * (.6 + .4 * ss(.7, .0, wv));
+    bump = .25; gloss = mix(.04, .7, glass);
+  } else if (mat == 1u) {     // palmetto: a lattice of old leaf bases, grey-brown
     let an = atan2(i.op.z, i.op.x) / TAU * 9.;
     let gr = min(abs(fract(an + hy * 2.3) - .5), abs(fract(an - hy * 2.3) - .5));
     alb = mix(vec3f(.055, .044, .034), vec3f(.26, .215, .16), ss(.03, .22, gr)) * (.65 + .6 * A.c) * (.8 + .4 * B.h);
@@ -373,7 +393,7 @@ fn tri(p: vec3f, n: vec3f) -> TP {
   let ndl = sat(dot(N, L));
   let ao = select(i.ao * i.ao, 1., mat > 7u);
   var c = alb * (E * ndl + amb(N, open(i.wp)) * ao * mix(.4 + .6 * ss(.15, .6, hgt), 1., step(7.5, f32(mat))));
-  c += E * pow(sat(dot(N, normalize(V + L))), 24.) * ndl * gloss;
+  c += E * pow(sat(dot(N, normalize(V + L))), 24.) * ndl * gloss + vec3f(1.5, .95, .42) * glow;
   return fin(fog(c, i.wp));
 }
 `;
@@ -418,8 +438,8 @@ fn leaf(p: vec2f, sd: f32, lim: f32, e: f32) -> vec2f {
 // the shape drawn on a card: coverage and a tone that varies across it. px = size of a pixel in pattern units
 fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   let x = abs(uv.x - .5) * 2.; let v = uv.y;
-  if (kind == 1u || kind == 6u || kind == 13u || kind == 14u) {   // sprays of leaves: two overlapping layers
-    let n = select(6., 4., kind != 1u && kind != 14u);
+  if (kind == 1u || kind == 6u || kind == 13u || kind == 14u || kind == 16u) {   // sprays of leaves: two overlapping layers
+    let n = select(6., 4., kind != 1u && kind != 14u && kind != 16u);
     let a = leaf(uv * n, r * 91. + 1., n - 1., px * n); let b = leaf(uv * n - .5, r * 57. + 2., n - 2., px * n);
     return vec2f(max(a.x, b.x), select(b.y, a.y, a.x >= b.x));
   } else if (kind == 7u) {     // palmetto fan: pleated leaflets spreading from the end of the stalk, split towards their tips
@@ -459,6 +479,7 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   }
   else if (kind == 5u) { alb = mix(vec3f(.030, .060, .026), vec3f(.070, .110, .038), pt.y); tk = .5; }
   else if (kind == 15u) { alb = mix(vec3f(.020, .046, .028), vec3f(.050, .092, .046), pt.y); tk = .4; }   // hemlock: dark, blue-green
+  else if (kind == 16u) { alb = mix(vec3f(.030, .074, .020), vec3f(.092, .150, .036), pt.y) * mix(vec3f(1.), vec3f(1.12, 1.05, .8), fract(sd * 5.3)); tk = .9; }   // a shade tree in summer leaf: fresh green
   else if (kind == 14u) {      // a mountain hardwood in autumn: each tree its own colour, from green through gold and orange to red
     let h = fract(sd * 5.3) + (i.rn - .5) * .16;
     var lc = mix(vec3f(.050, .092, .024), vec3f(.330, .235, .030), ss(.24, .36, h));

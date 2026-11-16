@@ -255,7 +255,22 @@ function genTerrain(coarse) {
     NAT[0] = sd * (1 - mar); NAT[1] = mar; NAT[2] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
     return zo;
   };
-  if (coarse) { const N = 193, gs = 2.5, MH = new Float32Array(N * N); fill(MH, N, gs); return { MH, N, gs, zone, nat, NAT, zs, zn, creeks, streams, strmA }; }
+  // Houses along a neighbourhood hole: a row down each side, well back from the line of play and facing it,
+  // wherever the ground (hf gives its height) is dry. Each is [x, z, the way it faces, which house]
+  const sites = (hf) => {
+    const out = []; if (!HO.houses) return out;
+    const tot = APL[APL.length - 1];
+    for (const sd of [-1, 1]) for (let s = 12, k = 0; s < tot + 40; s += 25 + 9 * ihash(k, sd + 3, HO.seed), k++) {
+      alongAt(min(s, tot)); const px = P2[0], pz = P2[1]; alongAt(min(s, tot) - 3); const l = hypot(px - P2[0], pz - P2[1]) || 1, tx = (px - P2[0]) / l, tz = (pz - P2[1]) / l;
+      const off = 62 + 16 * ihash(k, sd + 9, HO.seed), x = px + tx * max(s - tot, 0) - tz * sd * off, z = pz + tz * max(s - tot, 0) + tx * sd * off;
+      if (abs(x) > 208 || abs(z) > 208 || hypot(x - GRN[0], z - GRN[1]) < 48 || out.some((o) => hypot(x - o[0], z - o[1]) < 21)) continue;
+      let near = 1e9; for (let i = 1; i < AP.length; i++) near = min(near, sdSeg(x, z, AP[i - 1][0], AP[i - 1][1], AP[i][0], AP[i][1])); if (near < 50) continue;
+      let dry = true; for (let a = 0; a < 6; a++) if (hf(x + cos(a) * 9, z + sin(a) * 9) < 1.1) dry = false; if (!dry) continue;
+      out.push([x, z, atan2(tz * sd, -tx * sd), floor(ihash(k, sd, HO.seed + 2) * 97)]);
+    }
+    return out;
+  };
+  if (coarse) { const N = 193, gs = 2.5, MH = new Float32Array(N * N); fill(MH, N, gs); const hc = (x, z) => MH[clamp(round((x + HW) / gs), 0, N - 1) + N * clamp(round((z + HW) / gs), 0, N - 1)]; return { MH, N, gs, zone, nat, NAT, zs, zn, creeks, streams, strmA, houses: sites(hc) }; }
   fill(HGT, GN, GS);
 
   // where running water can be heard: [x, z, how loud, height], louder the steeper the bed falls
@@ -307,5 +322,5 @@ function genTerrain(coarse) {
       else { ib[n++] = a; ib[n++] = d; ib[n++] = b; ib[n++] = b; ib[n++] = d; ib[n++] = e; }
     }
   }
-  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks, streams, strmA, falls };
+  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks, streams, strmA, falls, houses: sites(gh) };
 }

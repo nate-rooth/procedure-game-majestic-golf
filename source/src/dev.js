@@ -17,7 +17,7 @@ window.DF = {
   pose: (i) => { golfRoam(); goPose(i); tick(0); F[EXA] = 1; },
   hold: () => { dynT = -Infinity; },          // keep the resolution fixed
   hideMenu: () => { ui(false); },
-  gh, wdepth, coverAt, surfAt, simShot,
+  gh, wdepth, coverAt, surfAt, simShot, get T() { return T; },
   get size() { return [W, H]; },
   set: (o) => { if (o.expo !== undefined) EXPO = o.expo; if (o.rays !== undefined) RAYS = o.rays; if (o.dens !== undefined) UB[61] = o.dens; if (o.t !== undefined) F[TIME] = o.t; },
   sound, step, thud, mute,

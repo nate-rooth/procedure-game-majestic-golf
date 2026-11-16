@@ -150,6 +150,8 @@ function genBroad(H, P) {
   return { tubes, cards, perch, r: r0, h: H, cr: (P.dead ? 1.5 : cr) * wd, cb: P.dead ? H : max(cbm, 2), trunk };
 }
 const MAPLE = { r0k: 0.021, trunk: [0.36, 0.5], spread: 0.78, levels: 3, leaf: 2.1, dens: 3.0, fill: 0.95, crook: 0.14 };   // a tall forest hardwood
+const SHADE = { r0k: 0.026, trunk: [0.28, 0.38], spread: 0.9, levels: 3, leaf: 2.2, dens: 3.1, fill: 1.0, crook: 0.16, wide: 1.15 };   // a spreading shade tree
+const WILLOW = { r0k: 0.032, trunk: [0.24, 0.32], spread: 1.05, levels: 3, leaf: 2.7, dens: 3.4, fill: 0.55, crook: 0.2, hang: 1.25, wide: 1.25 };   // a weeping willow
 const SCRUBOAK = { r0k: 0.03, trunk: [0.3, 0.42], spread: 0.95, levels: 3, leaf: 1.5, dens: 3.2, fill: 0.7, crook: 0.3 };   // a small crooked oak of dry sand
 const OAK = { r0k: 0.034, trunk: [0.2, 0.28], spread: 1.0, levels: 3, leaf: 1.9, dens: 3.3, fill: 0.85, crook: 0.2, wide: 1.5 };
 const SNAG = { r0k: 0.022, trunk: [0.7, 0.9], spread: 0.95, levels: 2, crook: 0.25, dead: 1 };
@@ -256,6 +258,26 @@ function genLighthouse() {
   m.lathe([[3.3, -1.5, 0.6], [3.2, 0, 0.8], [2.75, 9, 1], [2.3, 19.4, 1], [3.0, 19.6, 1], [3.0, 20.2, 1], [1.75, 20.3, 1], [1.75, 22.4, 1], [2.1, 22.5, 1], [1.2, 23.6, 1], [0.15, 24.6, 1], [0, 24.7, 1]], 18);
   return { mesh: [m], r: 3.3, h: 25, cr: 3.5 };
 }
+// A house: two storeys (or one) under a pitched roof, a lower wing to one side, a chimney. The value stored next to
+// the normal says what a face is: 1 wall, 0.5 roof, 0.2 chimney. It faces +z; windows and colours are drawn by the shader
+function genHouse(v) {
+  const m = new Mesh(), W = [11.5, 13, 10.5][v], D = [8, 8.6, 7.6][v], hW = v === 2 ? 3.1 : 5.7, rise = [2.5, 2.9, 2.2][v];
+  const face = (a, b, c, d, ax) => { const i = [a, b, c, d].map((p) => m.v(p[0], p[1], p[2], ax)); m.quad(i[0], i[1], i[2], i[3]); };
+  const block = (x0, x1, z0, z1, y1, rz, ax) => {     // walls up to y1, then a roof whose ridge runs along x and stands rz higher
+    const y0 = -0.9, zm = (z0 + z1) / 2, o = 0.45, er = rz * o / ((z1 - z0) / 2);
+    face([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], ax); face([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], ax);
+    face([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], ax); face([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], ax);
+    for (const x of [x0, x1]) { const a = m.v(x, y1, z0, ax), b = m.v(x, y1, z1, ax), c = m.v(x, y1 + rz, zm, ax); if (x === x0) m.tri(a, b, c); else m.tri(b, a, c); }
+    face([x0 - o, y1 - er, z1 + o], [x1 + o, y1 - er, z1 + o], [x1 + o, y1 + rz, zm], [x0 - o, y1 + rz, zm], 0.5); face([x1 + o, y1 - er, z0 - o], [x0 - o, y1 - er, z0 - o], [x0 - o, y1 + rz, zm], [x1 + o, y1 + rz, zm], 0.5);
+    face([x0 - o, y1 + rz - 0.12, zm], [x1 + o, y1 + rz - 0.12, zm], [x1 + o, y1 - er - 0.12, z1 + o], [x0 - o, y1 - er - 0.12, z1 + o], 0.5); face([x1 + o, y1 + rz - 0.12, zm], [x0 - o, y1 + rz - 0.12, zm], [x0 - o, y1 - er - 0.12, z0 - o], [x1 + o, y1 - er - 0.12, z0 - o], 0.5);
+  };
+  block(-W / 2, W / 2, -D / 2, D / 2, hW, rise, 1);
+  if (v < 2) block(W / 2, W / 2 + 6.2, -D / 2 + 0.6, D / 2 - 1.4, 2.9, 1.6, 1);          // the wing
+  { const x = -W * 0.28, y1 = hW + rise + 0.9, s = 0.5;                                   // the chimney
+    face([x - s, hW, s], [x + s, hW, s], [x + s, y1, s], [x - s, y1, s], 0.2); face([x + s, hW, -s], [x - s, hW, -s], [x - s, y1, -s], [x + s, y1, -s], 0.2);
+    face([x + s, hW, s], [x + s, hW, -s], [x + s, y1, -s], [x + s, y1, s], 0.2); face([x - s, hW, -s], [x - s, hW, s], [x - s, y1, s], [x - s, y1, -s], 0.2); face([x - s, y1, s], [x + s, y1, s], [x + s, y1, -s], [x - s, y1, -s], 0.2); }
+  return { mesh: [m], r: 6, h: hW + rise, cr: 7 };
+}
 // a boulder
 function genRock() {
   const sd = rr(0, 90), sx = rr(0.8, 1.35), sy = rr(0.5, 0.9), sz = rr(0.8, 1.35);
@@ -284,6 +306,9 @@ function makeModels() {
     maple: () => reg(5, (i) => bake(genBroad(mix(12, 18, (i + rnd()) / 5), MAPLE), 3, 14, 'maple', TL)),
     hemlock: () => reg(3, (i) => bake(genPine(mix(12, 19, (i + rnd()) / 3), { cb: 0.13, n: 24, tap: 0.86, len: 1.1, droop: 1 }), 2, 15, 'hemlock', TL)),
     rock: () => reg(4, () => bake(genRock(), 5, 0, 'rock', ML)),
+    shade: () => reg(5, (i) => bake(genBroad(mix(9, 15, (i + rnd()) / 5), SHADE), 3, 16, 'shade', TL)),
+    willow: () => reg(3, (i) => bake(genBroad(mix(8, 11, (i + rnd()) / 3), WILLOW), 3, 16, 'willow', TL)),
+    house: () => reg(3, (i) => bake(genHouse(i), 11, 0, 'house', ALL)),
     blackjack: () => reg(4, (i) => bake(genBroad(mix(4.5, 8, (i + rnd()) / 4), SCRUBOAK), 3, 14, 'blackjack', TL)),
     flag: () => [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: () => [bake(genMarker(), 9, 0, 'marker', ML)],
@@ -353,6 +378,9 @@ function growCoast(T, M) {
     for (let i = 0; i < 3; i++) { const f = rr(11, 16), s = (i - 1) * rr(7, 10); spec.push([TH.spec, TEE[0] - TDX * f - TDZ * s, TEE[1] - TDZ * f + TDX * s, rr(0.85, 1.1)]); } }
   }
   for (const [sp, x, z, sc] of spec) if (gh(x, z) > 0.9 && cut(x, z) < -2) tree(sp, x, z, sc);
+  // houses beside a neighbourhood hole (the walker goes round them)
+  const HS = (HO.land && M.house && T.houses) || [];
+  for (const s of HS) { big.push(inst(M.house[s[3] % M.house.length], s[0], gh(s[0], s[1]) - 0.05, s[1], 1, qAxis(0, 1, 0, s[2]))); for (let k = -1; k <= 1; k++) coll.push(s[0] + cos(s[2]) * k * 3.8, s[1] - sin(s[2]) * k * 3.8, 4.8); }
   if (HO.land) {
     // --- a mountain forest: hardwoods in their autumn colours, dark hemlock in groves and along the water, with
     // clearings; none where the hole is played, on bare rock or in a stream
@@ -360,6 +388,7 @@ function growCoast(T, M) {
     for (let gz = -n; gz < n; gz++) for (let gx = -n; gx < n; gx++) {
       const x = (gx + rnd()) * G, z = (gz + rnd()) * G, h = gh(x, z);
       if (h < 0.7 || play(x, z) < 0 || strm(x, z) > -2.4 || flat(x, z) < 0.66 || (HO.trees.top && h > HO.trees.top - 9 * rnd())) continue;   // (top: no trees above this height)
+      if (HS.length && HS.some((s) => hypot(x - s[0], z - s[1]) < 13.5)) continue;
       const open = sstep(0.32, 0.48, fbm2(x * 0.011 + 4, z * 0.011, 3, 20));
       if (rnd() > min(0.62 * HO.trees.k * (0.2 + 0.8 * open), 0.95)) continue;
       const byWater = sstep(20, 5, wdist(x, z)), grove = sstep(0.56, 0.7, fbm2(x * 0.016 + 9, z * 0.016, 2, 21));
@@ -458,11 +487,11 @@ function growCoast(T, M) {
     if (h < 0.9) continue;
     const c = cut(x, z); if (c > 0) continue;
     // (inland, where all the map is land: little grows under the trees, and far from the hole it is left thin)
-    if (HO.land && (cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)] > 0.4 || strm(x, z) > -0.4 || (c < -45 && rnd() < 0.75) || flat(x, z) < 0.74)) continue;
+    if (HO.land && (cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)] > 0.4 || strm(x, z) > -0.4 || (c < -45 && rnd() < 0.75) || flat(x, z) < 0.74 || (TH.th[2] < 0 && rnd() < 0.72))) continue;   // (and a lawn is kept short)
     const sd = sand(x, z), mr = marsh(x, z);
     if (sd > 0.55 || mr > 0.5) continue;
     if (rnd() > 0.8 * (1 - sd) * (0.6 + 0.4 * sstep(0.35, 0.6, fbm2(x * 0.06, z * 0.06, 2, 26))) || !thin()) continue;
-    const tall = rnd() < (0.1 + 0.42 * TH.th[2]) * sstep(-3, -9, c);   // a dry course lets its rough grow long and pale
+    const tall = rnd() < (0.1 + 0.42 * max(TH.th[2], 0)) * sstep(-3, -9, c) * (TH.th[2] < 0 ? 0.2 : 1);   // a dry course lets its rough grow long and pale
     put(pick(tall ? M.dgrass : M.grass), x, h, z, rr(0.7, 1.3) * mix(0.6, 1, sstep(-1, -5, c)) * (1 + LV * 0.25), onGround(x, z, 0.7), 58);
   }
   rseed(37);

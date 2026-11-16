@@ -279,6 +279,38 @@ const C_PINE = [
     green: { c: [-162, 28], r: 13, s: [0.12, 2.8, 0.06, 1.4], h: 14, tilt: [0.006, 0.002], und: [0.08, 0.23, 0.27, 1.9, 0.5], crown: 0.50, sur: 9 }, pin: [-164, 30],
     bunk: [[70, -44, 4.4, 1], [-10, 6, 4.2, 2.2], [-140, 14, 3.8, 0.4], [-170, 46, 3.8, 3.5], [-150, 46, 3.4, 5]], waste: [[100, -6, 0, 12, 9]], wind: [-0.9, 0.2, 2.4] },
 ];
+// Willow Bend: the friendly course down the street. Wide fairways, big gentle greens, shallow bunkers, a pond or
+// two, shade trees, and houses looking on from behind their lawns.
+const PG = (c, r, h, pin, seed) => ({ c, r, s: [0.1, seed, 0.05, seed * 2], h, tilt: [0.004 * cos(seed), 0.004 * sin(seed)], und: [0.05, 0.22, 0.24, seed, seed * 1.7] });
+const C_PARK = [
+  { name: 'Front Porch', par: 4, seed: 60,
+    tee: [-170, -40, 5], fair: [[-112, -32, 22, 5], [-30, -14, 23, 5.5], [40, 4, 21, 6]], green: PG([108, 20], 14.5, 6.5, 0, 0.6), pin: [110, 22],
+    bunk: [[-10, 16, 4.6, 1], [84, 0, 4.2, 2.3]], wind: [0.6, 0.5, 1.6] },
+  { name: 'Dogwood', par: 4, seed: 61,
+    tee: [-165, 70, 6], fair: [[-108, 62, 21, 5.5], [-30, 36, 22, 5], [40, -6, 20, 5]], green: PG([96, -52], 14, 5.6, 0, 1.9), pin: [94, -50],
+    bunk: [[10, 30, 4.6, 0.5], [112, -34, 4.2, 2]], wind: [0.3, -0.7, 1.8] },
+  { name: 'Duck Pond', par: 3, seed: 62, mt: { cor: 0, h0: 5 }, basins: [[8, -56, 32, 0.055]],
+    tee: [-62, -36, 5.5], green: PG([58, 10], 15, 4.4, 0, 2.4), pin: [56, 12],
+    bunk: [[72, 28, 4.2, 1]], wind: [-0.4, -0.6, 1.4] },
+  { name: 'Cul-de-sac', par: 5, seed: 63,
+    tee: [-185, -130, 4.5], fair: [[-128, -118, 22, 4.5], [-46, -90, 23, 5], [30, -40, 22, 5.5], [70, 30, 21, 6], [50, 96, 19, 6.5]], green: PG([-4, 142], 14.5, 7.2, 0, 0.3), pin: [-6, 144],
+    bunk: [[-20, -52, 4.6, 1], [92, -4, 4.4, 2.5], [22, 120, 4.2, 4]], wind: [0.5, -0.5, 2] },
+  { name: 'Lemonade', par: 4, seed: 64,
+    tee: [160, -120, 5], fair: [[112, -90, 21, 5.2], [52, -36, 22, 5.6], [6, 18, 20, 6]], green: PG([-40, 72], 14, 6.6, 0, 1.2), pin: [-42, 70],
+    bunk: [[76, -34, 4.4, 1], [-22, 86, 4.2, 2.6]], wind: [0.8, 0.3, 1.8] },
+  { name: 'Birdhouse', par: 3, seed: 65, mt: { cor: 0 },
+    tee: [-80, 40, 6.5], green: PG([58, -10], 15, 5.5, 0, 2), pin: [60, -12],
+    bunk: [[38, -24, 4.2, 1], [74, 8, 4.2, 2]], wind: [-0.8, -0.3, 1.2] },
+  { name: 'Sprinkler', par: 4, seed: 66, mt: { h0: 5 }, basins: [[-6, 88, 40, 0.05]],
+    tee: [-170, -10, 5], fair: [[-112, -6, 21, 5], [-30, 10, 22, 5], [46, 30, 20, 5.4]], green: PG([116, 52], 14, 6, 0, 0.9), pin: [118, 50],
+    bunk: [[-40, -18, 4.6, 1], [96, 36, 4.2, 2]], wind: [0.7, -0.4, 1.8] },
+  { name: 'Mulligan', par: 4, seed: 67,
+    tee: [150, 110, 6.5], fair: [[98, 84, 21, 6], [28, 44, 22, 5.5], [-40, 6, 20, 5.2]], green: PG([-100, -30], 14, 5.6, 0, 1.5), pin: [-102, -28],
+    bunk: [[40, 68, 4.4, 1], [-84, -46, 4.2, 2.6]], wind: [-0.6, -0.5, 1.4] },
+  { name: 'Suppertime', par: 4, seed: 68,
+    tee: [178, -30, 4.8], fair: [[120, -26, 22, 5], [36, -14, 23, 5.6], [-46, 2, 22, 6.2], [-96, 14, 19, 6.8]], green: PG([-150, 30], 15, 7.6, 0, 2.8), pin: [-152, 32],
+    bunk: [[60, 8, 4.6, 1], [-130, 14, 4.2, 0.4], [-160, 50, 4.2, 3.5]], wind: [-0.9, 0.2, 1.6] },
+];
 
 // ---------------------------------------------------------------- the courses, and what sets each apart
 // th: what the shaders are told [cloud cover, how grey the light, how dry the turf, 0]; def: what its holes take
@@ -300,6 +332,10 @@ const COURSES = [
     firm: 0.8, def: { land: 1, sandy: 1, bunkD: 0.7, mt: { h0: 10, amp: 2.6, f: 0.0065, cor: 0.8, cw: [16, 55], rim: 5, rim0: 150, floor: 1.5 }, trees: { k: 0.95, gap: 30 } }, say: ['Shaping the sandhills', 'Planting longleaf pines and wiregrass'],
     models: ['pine', 'blackjack', 'myrtle', 'snag', 'log'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.8, pelicans: 0,
     mix: { ham: [['pine', 1]], dune: [['pine', 1]], up: [['pine', 0.86], ['blackjack', 1]] } },
+  { name: 'Willow Bend', about: 'The friendly course down the street', holes: C_PARK, th: [0.32, 0, -0.75, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.08, firm: 1.2, songbirds: 1,
+    def: { land: 1, houses: 1, bunkD: 0.42, mt: { h0: 5.5, amp: 1.5, f: 0.006, cor: 0.85, cw: [20, 60], rim: 4, rim0: 160, floor: 1.6 }, trees: { k: 0.4, gap: 34 } }, say: ['Rolling out the lawns', 'Planting shade trees and willows'],
+    models: ['shade', 'willow', 'pine', 'myrtle', 'house'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.4, pelicans: 0,
+    mix: { ham: [['willow', 1]], dune: [['shade', 1]], up: [['shade', 0.88], ['pine', 1]] } },
 ];
 // the course being played: CN its number, HOLES its holes, TH what sets it apart
 let CN = 0, HOLES = C_SEA, TH = COURSES[0];

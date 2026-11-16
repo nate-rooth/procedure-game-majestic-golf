@@ -60,7 +60,7 @@ function mkSound(ac) {
     const dx = x - F[CX], dz = z - F[CZ], d = sqrt(dx * dx + dz * dz) || 1;
     PL[0] = clamp((dx * cos(F[YAW]) + dz * sin(F[YAW])) / d, -1, 1) * 0.8; PL[1] = 1 / (1 + pow(d / reach, 2));
   };
-  let lt = ac.currentTime, tC = lt + 3, tG = lt + 5, done = 0;
+  let lt = ac.currentTime, tC = lt + 3, tG = lt + 5, tS = lt + 2, done = 0;
   out.gain.setTargetAtTime(VOL, lt, 1);
   return () => {
     const now = ac.currentTime, t = now + 0.04;
@@ -88,6 +88,12 @@ function mkSound(ac) {
       tC = tt + 0.25 + Math.random() * 0.9;
     }
     // a gull calls from where one is flying: a few falling cries
+    // songbirds, where a course has them: a few quick notes, rising or falling, from somewhere in the trees
+    if (TH.songbirds && t > tS) {
+      const f = 2700 + Math.random() * 2300, n = 2 + (Math.random() * 4 | 0), pan = Math.random() * 1.6 - 0.8, vol = (0.005 + Math.random() * 0.011) * (1 - high); let tt = t;
+      for (let k = 0; k < n; k++) { const d = 0.05 + Math.random() * 0.09, up = Math.random() < 0.5; play(cry, tt, f * (up ? 0.86 : 1.16), f * (up ? 1.16 : 0.86), d, vol, 0.012, pan); tt += d + 0.04 + Math.random() * 0.07; }
+      tS = tt + (1.2 + Math.random() * 6) / TH.songbirds;
+    }
     if (t > tG && HO.land) {   // (inland: the one long falling cry of a hawk, now and then)
       const i = (Math.random() * 4 | 0) * 8, f = 2500 + Math.random() * 300;
       place(BIRDS.I[i], BIRDS.I[i + 2], 140); play(cry, t, f, f * 0.62, 0.9, 0.035 * PL[1] + 0.004, 0.05, PL[0]);
