@@ -60,7 +60,7 @@ Par 33, 2,468 yards. The round takes a day, and there is no night in it: the sun
 
 You stand behind the ball. **Where you look is where you aim**: a dashed line on the ground shows the way the shot will start, and nothing more.
 
-**The bag:** driver, 3 wood, 4 to 9 iron, pitching, sand and lob wedge, a chip that lands short and runs, and a putter in three lengths of stroke (20, 60 and 100 feet for the whole bar), so that a short putt or a little pitch still uses most of the bar. A club is suggested for every shot.
+**The bag:** driver (for tee shots only: it can be played while the ball lies on the tee box, and nowhere else), 3 wood, 4 to 9 iron, pitching, sand and lob wedge, a chip that lands short and runs, and a putter in three lengths of stroke (20, 60 and 100 feet for the whole bar), so that a short putt or a little pitch still uses most of the bar. A club is suggested for every shot.
 
 **Backspin.** A cleanly struck wedge checks on the green and stays where it lands, within a yard or two; a 7 iron runs on about 8 yards and a long iron more. Spin needs a clean strike off a good lie: out of rough or sand, or struck off the sweet spot, the ball comes out with less of it and runs. Off the green nothing checks much, and the chip is the club that is meant to run.
 

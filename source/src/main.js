@@ -661,7 +661,8 @@ for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.a
 {
   // (the tap counts from the moment the finger lands, not from when it lifts)
   $('ts').addEventListener('pointerdown', (e) => { e.preventDefault(); sound(); swingTap(); });
-  $('tc').onclick = () => { if (gMode === 1) setClub((club + 1) % CLUBS.length); };
+  // (past the last club it comes round to the longest that may be played from here)
+  $('tc').onclick = () => { if (gMode === 1) setClub(club + 1 < CLUBS.length ? club + 1 : topClub()); };
   $('tw').onclick = () => { if (gMode === 1) walkOff(); else if (gMode === 0) toBall(1.2); };
   $('tfl').onclick = () => toggleFly();
 }

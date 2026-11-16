@@ -151,12 +151,15 @@ function glideTo(x, y, z, yaw, pit, dur) {
   GL[0] = F[CX]; GL[1] = F[CY]; GL[2] = F[CZ]; GL[3] = F[YAW]; GL[4] = F[PIT];
   GL[6] = x; GL[7] = y; GL[8] = z; GL[9] = GL[3] + (yaw - GL[3] - round((yaw - GL[3]) / TAU) * TAU); GL[10] = pit; glT = 0; glD = dur;
 }
+// The driver is for tee shots: it may be played only while the ball lies on the tee box (the first shot of a hole,
+// or one played again from there). Anywhere else the longest club in the bag is the 3 wood.
+const onTee = () => sdTee(B[0], B[2]) > -0.3, topClub = () => (onTee() ? 0 : 1);
 // the club for the shot at hand: the putter on the green, else the shortest club that reaches the target
 function pickClub() {
   // on the green: the shortest length of putter that leaves room to spare
   if (lieNow === 3 || (lieNow === 2 && pinD < 14)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6) c = i; return c; }
   // elsewhere: the shortest club that reaches, so the swing wanted is most of the bar (the chip only off short grass)
-  let c = 0; for (let i = 0; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD && (i !== CHIP || lieNow === 1 || lieNow === 2)) c = i;
+  let c = topClub(); for (let i = c; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD && (i !== CHIP || lieNow === 1 || lieNow === 2)) c = i;
   return c;
 }
 // the swing that would stop the ball at the target's distance. The player is not shown it: it is how the caddie
@@ -170,12 +173,12 @@ function setRef() {
   else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw) < need) lo = m; else hi = m; }
   noCup = false; pRef = lo; arcDirty = true;
 }
-function setClub(c) { if (swPh) return; club = clamp(c, 0, CLUBS.length - 1); setRef(); hudText(); }
+function setClub(c) { if (swPh) return; if (c < topClub()) note('The driver is for tee shots only'); club = clamp(c, topClub(), CLUBS.length - 1); setRef(); hudText(); }
 // Sizes up the shot: the pin if it is in reach. If not, the spot a good drive would reach along the line of play,
 // brought back until the ball would come to rest there on dry land. Then the club and the swing for it.
 function caddie() {
   lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
-  const reach = CLUBS[0][4] / YD * L_P[lieNow] * 0.95, s0 = alongOf(B[0], B[2]), tot = APL[APL.length - 1];
+  const reach = CLUBS[topClub()][4] / YD * L_P[lieNow] * 0.95, s0 = alongOf(B[0], B[2]), tot = APL[APL.length - 1];
   tgtX = PIN[0]; tgtZ = PIN[1]; tgtD = pinD;
   if (pinD <= reach) { club = pickClub(); setRef(); return; }
   for (let r = reach; r > 50; r -= 16) {
@@ -380,7 +383,7 @@ function hudText() {
   // the club and how far a full swing carries it; how far the pin is, how much higher or lower, and the lie
   hEl.cn.textContent = CLUBS[club][0] + ' · ' + CLUBS[club][4] + (isPutt(club) ? ' ft' : ' yd');
   const dh = round((gh(PIN[0], PIN[1]) - B[1] + BR) / 0.3048);
-  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && !isPutt(club) ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (strokes === 0 && lieNow === 1 ? 'Tee' : LIES[lieNow]);
+  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && !isPutt(club) ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (onTee() ? 'Tee' : LIES[lieNow]);
   if (!swPh) hEl.pf.style.transform = 'scaleX(0)';
 }
 // where the pin and the ball are on screen, and which way the wind blows as seen from here
