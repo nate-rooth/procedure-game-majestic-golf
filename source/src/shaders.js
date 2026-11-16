@@ -94,8 +94,10 @@ fn kar(c: vec3f) -> vec4f { let w = 1. / (1. + max(c.r, max(c.g, c.b))); return 
 // g.mis.w says how warm the light is: 1 at sunrise and sunset, when the sun is low and golden, less as it climbs
 // and the day turns clear and blue.
 const S_G = S_SS + /*wgsl*/`
-struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f };
-fn sunc() -> vec3f { return mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w); }
+struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f, th: vec4f };
+// g.th is the course's weather: x how much cloud, y how grey and cool the light, z how dry the turf
+fn grey(c: vec3f, k: f32) -> vec3f { let l = dot(c, vec3f(.3, .5, .2)); return mix(c, vec3f(l) * vec3f(.86, .94, 1.06), k); }
+fn sunc() -> vec3f { return grey(mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w), g.th.y * .55) * (1. - .3 * g.th.y); }
 const TAU = 6.2831853;
 const LOW = ${LV > 1};
 const FA = .0005;
@@ -114,7 +116,7 @@ fn skyc(rd: vec3f, sun: vec3f) -> vec3f {
   let y = sat(rd.y); let a = azi(rd, sun); let gl = a * a * a; let w = g.mis.w;
   let hz = mix(mix(vec3f(.72, .84, 1.02), vec3f(.40, .40, .52), w), mix(vec3f(1.05, 1.02, .95), vec3f(1.6, .82, .34), w), gl);
   let md = mix(mix(vec3f(.24, .44, .88), vec3f(.13, .26, .58), w), mix(vec3f(.44, .58, .92), vec3f(.50, .42, .44), w), gl * .7);
-  return mix(mix(hz, md, ss(0., .24, y)), mix(vec3f(.075, .21, .62), vec3f(.04, .115, .38), w), ss(.1, .85, y));
+  return grey(mix(mix(hz, md, ss(0., .24, y)), mix(vec3f(.075, .21, .62), vec3f(.04, .115, .38), w), ss(.1, .85, y)), g.th.y * .7) * (1. - .18 * g.th.y);
 }
 // haze density at height y, and its optical depth along a ray
 fn fdens(y: f32) -> f32 { return (FA + FB * exp(min((g.fogp.x - y) / FH, 2.5))) * g.fogp.y; }
@@ -124,7 +126,7 @@ fn ftau(ro: vec3f, rd: vec3f, d: f32) -> f32 {
   return (FA * d + FB * exp(min((g.fogp.x - ro.y) / FH, 2.5)) * i) * g.fogp.y;
 }
 // colour of the skylight the haze scatters towards the eye (the sun's share is added by the light shaft pass)
-fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); let w = g.mis.w; return mix(mix(vec3f(.50, .60, .78), vec3f(.27, .32, .46), w), mix(vec3f(.82, .82, .80), vec3f(.60, .40, .24), w), a * a * a) * (1. + .3 * sat(rd.y)); }
+fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); let w = g.mis.w; return grey(mix(mix(vec3f(.50, .60, .78), vec3f(.27, .32, .46), w), mix(vec3f(.82, .82, .80), vec3f(.60, .40, .24), w), a * a * a) * (1. + .3 * sat(rd.y)), g.th.y * .7) * (1. - .15 * g.th.y); }
 // how strongly haze throws sunlight forward
 fn phase(mu: f32) -> f32 { let k = 1.4 - 1.25 * mu; return .06 + .10 / (k * sqrt(k)); }
 `;
@@ -180,13 +182,13 @@ fn clouds(rd: vec3f, sun: vec3f) -> vec4f {
   let q = rd.xz / (max(rd.y, 0.) + .11); let w = vec2f(g.cam.w * .0035, 0.); let sd = g.fogp.z;
   let d0 = fbm(vec3f(q * .5 + w, sd), 5);
   let d1 = fbm(vec3f(q.x * .8 + q.y * .25, q.y * 2.3 - q.x * .5, sd + 7.) + vec3f(w * .5, 0.), 4);
-  let cu = ss(.56, .82, d0) * ss(.015, .14, rd.y); let ci = ss(.55, .9, d1) * ss(.06, .4, rd.y) * .45;
+  let tc = g.th.x; let cu = ss(.56 - .22 * tc, .82 - .2 * tc, d0) * ss(.015, .14, rd.y); let ci = ss(.55 - .2 * tc, .9 - .2 * tc, d1) * ss(.06, .4, rd.y) * (.45 + .4 * tc);
   // thinner towards the sun means lit from there
   let d2 = fbm(vec3f((q + normalize(sun.xz) * .3) * .5 + w, sd), 3);
   let lit = sat(.55 + (d0 - d2) * 3.5); let a = azi(rd, sun); let a2 = a * a;
   let wm = g.mis.w;
-  let warm = mix(vec3f(1.5, 1.46, 1.4), mix(vec3f(.85, .60, .52), vec3f(2.0, 1.2, .62), a2), wm);
-  let cool = mix(vec3f(.52, .58, .72), mix(vec3f(.26, .27, .40), vec3f(.55, .38, .38), a2), wm);
+  let warm = grey(mix(vec3f(1.5, 1.46, 1.4), mix(vec3f(.85, .60, .52), vec3f(2.0, 1.2, .62), a2), wm), g.th.y * .6);
+  let cool = grey(mix(vec3f(.52, .58, .72), mix(vec3f(.26, .27, .40), vec3f(.55, .38, .38), a2), wm), g.th.y * .6) * (1. - .35 * g.th.y);
   let cc = max(cu, ci);
   return vec4f(mix(mix(cool, warm, lit), warm, .6 * ci / (cc + 1e-3)), cc * .88);
 }
@@ -211,22 +213,27 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let turf = max(ss(-e, e, cm.b), fr0) * (1. - bunk) * ss(.05, .45, i.wp.y);
   // natural ground: rough grass, marsh mud and cordgrass, sand with a ragged edge
   var alb = mix(vec3f(.040, .066, .022), vec3f(.080, .094, .032), sat(B.a * 1.3 - .15)) * (.75 + .5 * A.b);
+  // (on a dry course the rough bleaches to straw)
+  let dry = g.th.z; alb = mix(alb, vec3f(.118, .104, .048) * (.7 + .6 * B.a), dry * .6);
   alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g);
   let sd = ss(.38, .62, gm.b + (B.b - .5) * .4 + (C.a - .5) * .2);
   let sandc = mix(vec3f(.33, .265, .185), vec3f(.47, .40, .29), sat(A.a * .6 + C.b * .7 - .1));
   alb = mix(alb, sandc, sd);
+  // bare rock where the ground is too steep to hold soil: cliffs and crags, banded like the strata they are cut from
+  let rock = ss(.80, .64, n0.y) * (1. - sd);
+  alb = mix(alb, mix(vec3f(.085, .082, .080), vec3f(.235, .220, .200), sat(.5 + .5 * sin(i.wp.y * 2.6 + A.b * 7.) * .7 + (B.b - .5))), rock);
   alb *= mix(.7 + .6 * hgt, .8 + .4 * hgt, sd) * mix(1., .6 + .8 * F.b, fk);
   // mown turf: broad stripes on the apron and the tee, a fine cross cut on the green
   let HD = g.hole.zw; let ac = dot(p, vec2f(-HD.y, HD.x)); let al = dot(p, HD);
   let s1 = ss(-.25, .25, sin(ac * 1.2566)) * 2. - 1.;
   let s2 = (ss(-.3, .3, sin((ac + al) * 1.11)) + ss(-.3, .3, sin((ac - al) * 1.11))) - 1.;
   let tex = .88 + .24 * C.b;
-  alb = mix(alb, mix(mix(vec3f(.040, .090, .028) * (1. + .13 * s1), vec3f(.042, .095, .030), fr0) * tex, vec3f(.052, .112, .040) * (1. + .07 * s2) * (.94 + .12 * C.b), gr0), turf);
+  alb = mix(alb, mix(mix(mix(vec3f(.040, .090, .028), vec3f(.064, .086, .036), dry * .7) * (1. + .13 * s1), mix(vec3f(.042, .095, .030), vec3f(.062, .088, .036), dry * .7), fr0) * tex, mix(vec3f(.052, .112, .040), vec3f(.060, .100, .042), dry * .6) * (1. + .07 * s2) * (.94 + .12 * C.b), gr0), turf);
   // bunkers: pale raked sand
   let rk = .5 + .5 * sin(p.x * 14. + sin(p.y * 1.7) * 2.5);
   alb = mix(alb, vec3f(.52, .47, .37) * (.85 + .2 * hgt + .1 * rk * fk), bunk);
   // wet by the water: the beach below the last wave, the banks of creek and lagoon; darker still under water
-  let wet = ss(.40, .10, i.wp.y) * (1. - turf);
+  let wet = ss(.40, .10, i.wp.y) * (1. - turf) * (1. - rock);
   alb *= mix(1., .5, wet) * mix(1., .55, ss(.0, -1.2, i.wp.y));
   // the cup and its rim
   let hd = distance(p, g.hole.xy);
@@ -236,7 +243,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let wdir = normalize(g.wind.xy); let rp = dot(p, wdir) * 17. + (B.b - .5) * 7. + (A.b - .5) * 12.;
   let rip = ss(16., 3., dist) * sd * (1. - wet) * (1. - turf) * (1. - bunk);
   let sl = (A.rg - .5) * 1.2 + (B.rg - .5) * 1.1 + (C.rg - .5) * .9 * ss(50., 10., dist) + (F.rg - .5) * .8 * fk;
-  let N = normalize(n0 + vec3f(sl.x, 0., sl.y) * 1.5 * rough + vec3f(wdir.x, 0., wdir.y) * (cos(rp) * .15 * rip));
+  let N = normalize(n0 + vec3f(sl.x, 0., sl.y) * 1.5 * rough * (1. + 1.5 * rock) + vec3f(wdir.x, 0., wdir.y) * (cos(rp) * .15 * rip));
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   // the ball's own small shadow
   let bs = 1. - .55 * ss(.11, .02, distance(p, g.ball.xz)) * ss(.6, .0, g.ball.y - i.wp.y);
@@ -310,6 +317,12 @@ fn tri(p: vec3f, n: vec3f) -> TP {
     alb = mix(vec3f(.15, .135, .12), vec3f(.52, .49, .44), ss(.2, .8, B.h)) * (.7 + .5 * A.c);
     let rg = .5 + .5 * sin(length(i.op.xz) * 55. + A.c * 6.);
     alb = mix(alb, mix(vec3f(.22, .17, .12), vec3f(.40, .32, .22), rg), ss(.75, .9, abs(on.y)));
+  } else if (mat == 5u) {     // stone: a dry wall, grey with lichen
+    alb = mix(vec3f(.085, .09, .095), vec3f(.27, .26, .24), sat(A.c * 1.5 - .25)) * (.5 + .9 * hgt);
+    alb = mix(alb, vec3f(.34, .36, .30) * (.6 + .5 * C.h), ss(.58, .7, B.c * .6 + C.c * .5) * .45); bump = 1.8;
+  } else if (mat == 10u) {    // the lighthouse: a white tower with two red bands, a dark lantern at the top
+    alb = mix(vec3f(.74, .74, .70), vec3f(.52, .05, .04), step(.5, fract(hy / 8.4 + .28))) * (.9 + .15 * B.h);
+    alb = mix(alb, vec3f(.03, .035, .04), step(20.3, hy) * step(hy, 22.4)); bump = .15; gloss = .15;
   } else if (mat == 8u) {     // flagstick: white with red bands
     alb = mix(vec3f(.80, .80, .76), vec3f(.60, .035, .03), step(.5, fract(hy * 1.45 + .2))); bump = 0.; gloss = .35;
   } else {                    // tee markers
@@ -366,8 +379,8 @@ fn leaf(p: vec2f, sd: f32, lim: f32, e: f32) -> vec2f {
 // the shape drawn on a card: coverage and a tone that varies across it. px = size of a pixel in pattern units
 fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   let x = abs(uv.x - .5) * 2.; let v = uv.y;
-  if (kind == 1u || kind == 6u) {   // sprays of leaves: two overlapping layers
-    let n = select(6., 4., kind == 6u);
+  if (kind == 1u || kind == 6u || kind == 13u) {   // sprays of leaves: two overlapping layers
+    let n = select(6., 4., kind != 1u);
     let a = leaf(uv * n, r * 91. + 1., n - 1., px * n); let b = leaf(uv * n - .5, r * 57. + 2., n - 2., px * n);
     return vec2f(max(a.x, b.x), select(b.y, a.y, a.x >= b.x));
   } else if (kind == 7u) {     // palmetto fan: pleated leaflets spreading from the end of the stalk, split towards their tips
@@ -407,6 +420,10 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   }
   else if (kind == 5u) { alb = mix(vec3f(.030, .060, .026), vec3f(.070, .110, .038), pt.y); tk = .5; }
   else if (kind == 6u) { alb = mix(vec3f(.042, .074, .026), vec3f(.092, .125, .042), pt.y); }
+  else if (kind == 13u) {      // gorse: dark and spiny, in yellow flower
+    alb = mix(vec3f(.028, .056, .022), vec3f(.064, .100, .034), pt.y);
+    alb = mix(alb, vec3f(.60, .44, .035), step(.56, hs(floor(i.uv.x * 6.) + floor(i.uv.y * 6.) * 7.3 + i.rn * 31.))); tk = .6;
+  }
   else if (kind == 7u) {       // palmetto: green fans, the oldest ones dry and brown
     alb = mix(vec3f(.030, .066, .020), vec3f(.082, .128, .038), pt.y);
     alb = mix(alb, mix(vec3f(.10, .075, .04), vec3f(.26, .19, .10), pt.y), step(.9, i.rn)); tk = .9;
@@ -498,7 +515,7 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   let b = textureSample(tD, sR, q * .13 - wd * t * .06 + .4).rg - .5;
   let c2 = textureSample(tD, sR, q * .47 - wd * t * .13).rg - .5;
   let c3 = textureSample(tD, sR, q * 1.9 - wd * t * .3 + .7);
-  let s = (a * 1.1 + b * .9 + c2 * .6 + (c3.rg - .5) * .35) * mix(.09, .62, ex);
+  let s = (a * 1.1 + b * .9 + c2 * .6 + (c3.rg - .5) * .35) * mix(.09, .62 + .3 * g.th.y, ex);
   let N = normalize(vec3f(s.x, 1., s.y));
   var R = reflect(-V, N); R.y = abs(R.y) + .02; R = normalize(R);
   let F = (.02 + .98 * pow(1. - sat(dot(N, V)), 5.)) * mix(.8, 1., ex);
@@ -514,6 +531,7 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   let lit = sunc() * sh * .26 + amb(vec3f(0., 1., 0.), 1.);
   // the body of the water: clear green over the shallows, deep blue-green further out; brown in the creeks
   var body = mix(vec3f(.07, .24, .21), vec3f(.008, .05, .075), ss(0., 3.2, dep));
+  body = mix(body, vec3f(.020, .050, .055), g.th.y * .65);   // a northern sea is grey-green
   body = mix(mix(vec3f(.060, .070, .038), vec3f(.016, .028, .022), ss(0., 1.5, dep)), body, ex) * lit;
   let ab = 1. - exp(-dep * mix(2.6, 1.5, ex));
   // foam: a lace at the edge of the wash, and behind each breaker as it rolls in over the shoaling bottom

@@ -34,7 +34,7 @@ function makeBirds() {
         const o = (NG + j) * 8, s = t * 8.5 - j * 5.2, x = ((s % 680) + 680) % 680 - 340, xc = clamp(x, -215, 215), xd = clamp(x + 2, -215, 215);
         const z = T.zs(xc) + 15 + 6 * sin(x * 0.015), z2 = T.zs(xd) + 15 + 6 * sin((x + 2) * 0.015), beat = sstep(0.1, 0.45, sin(t * 0.45 - j * 0.38));
         I[o] = x; I[o + 1] = 1.7 + 0.8 * sin(s * 0.023) + 0.12 * (j & 1); I[o + 2] = z; I[o + 3] = 1.08;
-        I[o + 4] = atan2(2, z2 - z); I[o + 5] = 0.06 + beat * 0.5 * sin(t * 5.4 - j * 0.8); I[o + 6] = 0; I[o + 7] = 1;
+        I[o + 4] = atan2(2, z2 - z); I[o + 5] = 0.06 + beat * 0.5 * sin(t * 5.4 - j * 0.8); I[o + 6] = 0; I[o + 7] = TH.pelicans;   // (where there are no pelicans the line is of big white sea birds)
       }
     },
     draw(r) { Q.writeBuffer(ib, 0, I); r.setPipeline(pBird); r.setVertexBuffer(0, vb); r.setVertexBuffer(1, ib); r.draw(nv, N); },

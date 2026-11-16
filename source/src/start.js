@@ -2,11 +2,10 @@
 // start: the hole the round had reached (the first, on a first visit), then the menu
 // ============================================================================
 await say('Drawing the yardage book…', 0.12, 900);
-bookBuild();
 {
-  let h0 = 0; try { h0 = JSON.parse(localStorage.majesticgolfRound).h | 0; } catch {}
+  let h0 = loadRound();
   if (QS.has('hole')) h0 = (+QS.get('hole') | 0) - 1;                       // ?hole=1..9 opens on that hole
-  if (ROUND.every((s) => s)) { ROUND.fill(0); h0 = 0; }                     // a finished round starts over
+  bookBuild();
   await buildHole(clamp(h0, 0, HOLES.length - 1));
 }
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal

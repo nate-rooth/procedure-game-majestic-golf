@@ -34,7 +34,9 @@ const flat = (x, z) => { const dx = gh(x + 0.8, z) - gh(x - 0.8, z), dz = gh(x, 
 let HO = null, HN = 0, PAR = 3, TEE = [0, 0], GRN = [0, 0], PIN = [0, 0], HLEN = 1, HDX = 1, HDZ = 0, TDX = 1, TDZ = 0, AP = [], APL = [];
 function setHole(n) {
   HN = n; const h = HOLES[n];
-  HO = { ...HDEF, ...h, shore: { ...HDEF.shore, ...h.shore }, dune: { ...HDEF.dune, ...h.dune }, trees: { ...HDEF.trees, ...h.trees } };
+  // (what the hole says, over what its course says, over the defaults)
+  const d = TH.def;
+  HO = { ...HDEF, ...d, ...h, shore: { ...HDEF.shore, ...d.shore, ...h.shore }, dune: { ...HDEF.dune, ...d.dune, ...h.dune }, trees: { ...HDEF.trees, ...d.trees, ...h.trees } };
   PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = HO.pin;
   HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]); HDX = (GRN[0] - TEE[0]) / HLEN; HDZ = (GRN[1] - TEE[1]) / HLEN;
   AP = [TEE, ...(PAR > 3 ? HO.fair : []), GRN];
@@ -105,7 +107,7 @@ function genTerrain(coarse) {
     const dO = smin((ds + 6 * (fbm2(x * 0.02, z * 0.02, 2, 3) - 0.5)) * cm, xe, 40);
     const dR = smin(z - zn(x) + 14 * (fbm2(x * 0.015 + 9, z * 0.015, 3, 4) - 0.5), xe + 12, 40);
     const io = sstep(38, 78, dO), im = sstep(56, 90, dR + 26 * (fbm2(x * 0.02 + 3, z * 0.02 + 8, 3, 5) - 0.5));
-    const up = 2.4 + 2.4 * (fbm2(x * 0.011, z * 0.011, 3, 6) - 0.5) + 0.7 * (fbm2(x * 0.045, z * 0.045, 3, 7) - 0.5);
+    const up = S.up0 + 2.4 * (fbm2(x * 0.011, z * 0.011, 3, 6) - 0.5) + 0.7 * (fbm2(x * 0.045, z * 0.045, 3, 7) - 0.5);
     const mk = sstep(0, 4, dR), marsh = dR < 0 ? max(-9, 0.07 * dR - 0.0006 * dR * dR) : (0.34 + 0.14 * (fbm2(x * 0.08, z * 0.08, 2, 8) - 0.5)) * mk;
     // the foredune: a ridge behind the beach, lower in places so the sea shows from the hole
     const t = dO - 58 - 14 * (fbm2(x * 0.012 + 20, 0.5, 2, 9) - 0.5);
@@ -114,7 +116,9 @@ function genTerrain(coarse) {
       + 1.5 * fbm2(x * 0.03 + 7, z * 0.03, 2, 12) * exp(-pow((dO - 94) / 14, 2));
     Z.dO = dO; Z.dR = dR; Z.io = io; Z.im = im; Z.dune = dune; Z.up = up;
     // (at the island's ends the beach wraps round to the river side and stops there)
-    const be = smin(dO, dR + 8, 20), bh = be < 0 ? max(-9, 0.05 * be - 0.0005 * be * be) : 1.75 * (1 - exp(-be / 30));
+    // (or, on a cliff coast, no beach: deep water at the foot of a wall of rock)
+    const be = smin(dO, dR + 8, 20), bh = S.cliff ? (be < 0 ? max(-9, -2.5 + 0.1 * be) : -2.5 + (S.cliff + 2.5) * sstep(-1, 13, be) * (0.92 + 0.16 * fbm2(x * 0.05, z * 0.05, 2, 27)))
+      : be < 0 ? max(-9, 0.05 * be - 0.0005 * be * be) : 1.75 * (1 - exp(-be / 30));
     Z.h = mix(bh, mix(marsh, up, im), io) + dune * sstep(-5, 30, dR);
     return Z;
   };
@@ -140,7 +144,8 @@ function genTerrain(coarse) {
     for (const m of HO.mounds) { const d = hypot(x - m[0], z - m[1]) + 7 * (fbm2(x * 0.06 + 2, z * 0.06, 3, 23) - 0.5); if (d < m[2] * 1.3) h = max(h, mix(h, m[3] * (0.85 + 0.3 * fbm2(x * 0.08, z * 0.08, 2, 26)), sstep(m[2] * 1.3, m[2] * 0.2, d))); }
     for (const c of HO.ham) { const d = hypot(x - c[0], z - c[1]) + 6 * (fbm2(x * 0.07, z * 0.07, 2, 18) - 0.5); if (d < c[2] + 12) h = max(h, mix(h, 1.5 + 0.5 * fbm2(x * 0.1, z * 0.1, 2, 19), sstep(c[2] + 9, c[2] - 3, d))); }
     // the fairway: the ground smoothed to the roll of the upland, climbing gently to the green
-    const f = sdFair(x, z); if (f > -8) h = mix(h, mix(max(zo.up, 1.5), gFront, sstep(46, 6, -sdGreen(x, z))), 0.8 * sstep(-8, 3, f));
+    // (on a links it is left to heave: rumple)
+    const f = sdFair(x, z); if (f > -8) { const ng = sstep(46, 6, -sdGreen(x, z)); h = mix(h, mix(max(zo.up, 1.5) + HO.rumple * 2 * (fbm2(x * 0.075, z * 0.075, 3, 31) - 0.5), gFront, ng), 0.8 * sstep(-8, 3, f)); }
     HG[o] = h;
   });
 
@@ -166,7 +171,7 @@ function genTerrain(coarse) {
     if (dt < tR + 10) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, tH, sstep(tR, 7, dn) * (1 - 0.35 * sstep(7, tR, dn))); const s = sdTee(x, z); if (s > -1.5) h = mix(h, tH, sstep(-1.5, 0, s)); }
     // the green is a plateau with shoulders; bunkers are scooped out, with a lip
     const g = sdGreen(x, z); if (g > -11) h = mix(h, greenH(x, z), sstep(-11, 0.8, g));
-    const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - 0.85 * sstep(-0.4, 2.8, b);
+    const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - HO.bunkD * sstep(-0.4, 2.8, b);
     // beyond the island the sea bed falls away, so the edge of the world lies in deep water
     const e = max(abs(x), abs(z)) - 220; if (e > 0) h = min(h, mix(h, -7, sstep(0, 16, e)));
     HG[o] = h;
@@ -177,7 +182,7 @@ function genTerrain(coarse) {
   const nat = (x, z, h) => {
     const zo = zone(x, z), wa = max(waste(x, z), mound(x, z)), ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
     const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
-    const sd = max(1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
+    const sd = max(S.cliff ? 0 : 1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
     // (the river is sheltered near its bank and open water further out)
     NAT[0] = sd * (1 - mar); NAT[1] = mar; NAT[2] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
     return zo;

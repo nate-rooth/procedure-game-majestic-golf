@@ -3,7 +3,8 @@
 // ============================================================================
 // window.DF gives scripts (screenshots, tests) a handle on the running scene
 window.DF = {
-  F, get T() { return T; }, get Wd() { return Wd; }, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB, HOLES, ROUND,
+  F, get T() { return T; }, get Wd() { return Wd; }, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB, get HOLES() { return HOLES; }, get ROUND() { return ROUND; }, get CN() { return CN; }, COURSES,
+  course: (c, n = 0, play = 0) => loadHole(n, play, c),
   get trail() { return Array.from(TRL.subarray(0, trN * 3)); },
   book: (n) => bookOpenAt(n), bookShow: (n) => bookShow(n), bookClose: () => bookClose(), BOOK,
   // build hole n (0-based); with play, step onto its tee

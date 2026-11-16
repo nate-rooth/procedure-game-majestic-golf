@@ -104,9 +104,18 @@ let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aim
 // what the shot at hand is played to: the pin, or on a long hole a spot on the fairway (tgtD metres away)
 let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false;
 // the round: strokes taken on each hole (0 = not played yet); kept between visits
-let ROUND = new Array(HOLES.length).fill(0);
-try { const r = JSON.parse(localStorage.majesticgolfRound || '0'); if (r && r.s.length === HOLES.length) ROUND = r.s.map((v) => v | 0); } catch {}
-const saveRound = () => keep('majesticgolfRound', JSON.stringify({ h: HN, s: ROUND }));
+// (each course has a round of its own)
+let ROUND = [];
+const roundKey = () => 'majesticgolfRound' + (CN || '');
+// takes up the round last played on this course; returns the hole it had reached
+function loadRound() {
+  ROUND = new Array(HOLES.length).fill(0); let h = 0;
+  try { const r = JSON.parse(localStorage[roundKey()] || '0'); if (r && r.s.length === HOLES.length) { ROUND = r.s.map((v) => v | 0); h = r.h | 0; } } catch {}
+  if (ROUND.every((s) => s)) { ROUND.fill(0); h = 0; }                      // a finished round starts over
+  h = clamp(h, 0, HOLES.length - 1); for (let i = 0; i < HOLES.length && ROUND[h]; i++) h = (h + 1) % HOLES.length;   // on to the first hole not yet played
+  return h;
+}
+const saveRound = () => { keep(roundKey(), JSON.stringify({ h: HN, s: ROUND })); keep('majesticgolfCourse', CN); };
 let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, fade = 0, landed = false, penalty = false;
 const FROM = new Float64Array(3), SHD = new Float64Array(2);
 const ARC = new Float32Array(400 * 3), TRMAX = 1200, TRL = new Float32Array(TRMAX * 3);
@@ -209,13 +218,14 @@ function golfHole() {
   WX = HO.wind[0] * HO.wind[2]; WZ = HO.wind[1] * HO.wind[2];
   const yd = round(hypot(PIN[0] - TEE[0], PIN[1] - TEE[1]) * YD);
   hEl.n.textContent = `Hole ${HN + 1} · Par ${PAR} · ${HO.name}`;
-  hEl.u.textContent = `Sea Oats Island · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
+  hEl.u.textContent = `${TH.name} · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
   hEl.wt.textContent = round(HO.wind[2] * 2.237) + ' mph';
   shHas = false; shotShow();
   strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; glT = 1; started = true; swingCancel();
   placeBall(TEE[0], TEE[1]); lieNow = 1; pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   body.classList.remove('won'); setMode(0); hudText();
   document.querySelectorAll('#hp button').forEach((b, i) => b.classList.toggle('on', i === HN));
+  document.querySelectorAll('#cp button').forEach((b, i) => b.classList.toggle('on', i === CN));
   saveRound();
 }
 // leave the ball where it lies and go for a walk (or a flight)
@@ -304,10 +314,17 @@ function nextHole() {
   loadHole(n, 1);
 }
 // builds hole n behind the loading bar, then steps onto its tee (play) or leaves you to look around
-async function loadHole(n, play) {
+// With `course`, first changes to that course: its plants and props are grown, its yardage book drawn, and its round
+// taken up where it was left (n < 0: at the hole it had reached)
+async function loadHole(n, play, course) {
   if (loading) return;
   loading = true; release(); body.className = 'l'; loaded = 0;
-  await buildHole(n);
+  if (course !== undefined && course !== CN) {
+    await say(`Travelling to ${COURSES[course].name}…`, 0.15, 900);
+    setCourse(course); const h = loadRound(); if (n < 0) n = h;
+    packModels(); bookBuild();
+  }
+  await buildHole(max(n, 0));
   goPose(0); F[EXA] = 1; tick(0); render(); await Q.onSubmittedWorkDone();
   loading = false; ui(false);
   if (play) { golfReset(); bGo.textContent = 'Resume'; } else { fly = false; onG = true; }

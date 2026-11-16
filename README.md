@@ -1,9 +1,10 @@
 # Majestic Golf
 
-**Nine holes on a barrier island, from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
+**Golf courses grown by code, played from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
-The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 140 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
+There are two courses so far, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh, and **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore. More are on the way: a mountain course, a sandhills course, a neighbourhood course, and one among old ruins.
+
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 149 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -15,7 +16,7 @@ All of it is made by code: no images, no 3D models, no sound files. The whole ga
 
 Nothing to install, and it works offline. It needs a browser with **WebGPU**. If you see *"This scene needs WebGPU"*, update your browser or switch to Chrome / Edge.
 
-## The course
+## Sea Oats Island
 
 | # | Hole | Par | Yards | |
 |---|---|---|---|---|
@@ -37,6 +38,29 @@ Par 33, 2,468 yards. The round takes a day, and there is no night in it: the sun
 |---|---|
 | ![The Inlet from its tee](screenshots/inlet.jpg) | ![The Inlet from above](screenshots/inlet-air.jpg) |
 | ![The green on Pelican Point](screenshots/point.jpg) | ![Homeward, into the sun](screenshots/homeward.jpg) |
+
+## Dunmara Links
+
+Nothing taller than a thorn tree bent over by the wind. Tall dunes, fairways left to heave, small bunkers dug deep, gorse in yellow flower, dry stone walls, a burn, a grey-green sea under a wide streaked sky, and wind of 10 to 16 mph. Three holes run along the top of sea cliffs, and a lighthouse stands on the point.
+
+| # | Hole | Par | Yards | |
+|---|---|---|---|---|
+| 1 | The Strand | 4 | 357 | Along the foot of the big dunes, pot bunkers both sides |
+| 2 | The Burn | 4 | 332 | The burn crosses the fairway where a good drive would finish |
+| 3 | The Chasm | 3 | 139 | Cliff top to cliff top, over an inlet of the sea |
+| 4 | The Dell | 5 | 471 | A double dogleg between high dunes, the burn to cross |
+| 5 | Machair | 4 | 361 | Flat, open and exposed along the estuary, bunkers everywhere |
+| 6 | Wee Stamp | 3 | 127 | A tiny green on a dune, ringed by five pot bunkers |
+| 7 | The Whins | 4 | 266 | Short, bending towards the dunes through the gorse |
+| 8 | Lighthouse | 3 | 172 | To a green on the cliffed point, the lighthouse behind it |
+| 9 | Home | 4 | 359 | Along the cliff top, with a notch in the cliff to carry before the green |
+
+Par 34, 2,584 yards.
+
+| | |
+|---|---|
+| ![The Chasm from its tee](screenshots/links-chasm.jpg) | ![The Lighthouse hole](screenshots/links-lighthouse.jpg) |
+| ![A pot bunker by the Wee Stamp](screenshots/links-pot.jpg) | ![Dunmara from above](screenshots/links-air.jpg) |
 
 ## What's on the island
 
@@ -97,7 +121,7 @@ After the shot the camera follows the ball down and then walks you to it. A club
 
 A ball in the water costs one stroke and is played again from where you hit it. There is no stroke limit and nothing to lose.
 
-When the ball drops, a card shows the hole and the round so far. **Next hole** walks you to the next tee (a few seconds while it is grown); **Stay a while** puts the card away so you can wander the hole you just played, and `G` brings it back. The menu has a button for each hole, so any of them can be played at any time. The round is remembered between visits.
+When the ball drops, a card shows the hole and the round so far. **Next hole** walks you to the next tee (a few seconds while it is grown); **Stay a while** puts the card away so you can wander the hole you just played, and `G` brings it back. The menu has a button for each course and for each hole, so any of them can be played at any time. Each course keeps a round of its own, and both the rounds and the course you were on are remembered between visits.
 
 ![The card after the last hole](screenshots/card.jpg)
 
@@ -136,6 +160,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 ## How it works
 
+- **The courses.** A course is nine holes and a short list of what sets it apart: which trees and props it grows, how much cloud and how grey the light, how dry the turf, how deep its bunkers. Changing course grows its plants, draws its yardage book and takes up its round.
 - **The holes.** Each hole is a short description in one table: where its shores lie, its tee, fairway, green, pin and bunkers, what water and sand it has, and how the wind blows. The land is grown from that and from the hole's own variation of the seed, so nothing about a hole is left to chance from one visit to the next.
 - **Terrain.** A height field built from the shape of a barrier island: distance from the ocean shore gives beach, then dune ridge; distance from the river shore gives marsh; layered noise fills in the rest. The tee, fairway, green, bunkers, lagoons and creeks are then cut into it.
 - **The course.** The green, fringe, mown turf and bunkers are stored as distances in a small texture, so their edges stay crisp at any range, and the same functions tell the ball what it is lying on.
@@ -167,11 +192,11 @@ npm run build
 
 `npm run build:readable` writes an unminified version instead. `npm run build:dev` writes a separate `dev.html` with a `DF` object on the page for scripts and the console (move the camera, step the world, place the ball, swing, grab a frame). `npm run build:artifact` writes `artifact.html`, the same page without its `<html>`, `<head>` and `<body>` tags, for viewers that wrap a page in their own.
 
-Address switches: `?hole=1` to `?hole=9` opens on that hole, `?lv=0` to `?lv=2` forces a detail level for one visit, `?seed=XXXXX` grows the land around the holes from another seed, and `?cap` draws into a texture instead of the page.
+Address switches: `?course=1` or `?course=2` opens on that course, `?hole=1` to `?hole=9` on that hole, `?lv=0` to `?lv=2` forces a detail level for one visit, `?seed=XXXXX` grows the land around the holes from another seed, and `?cap` draws into a texture instead of the page.
 
 | File | What's inside |
 |---|---|
-| [`source/src/holes.js`](source/src/holes.js) | The nine holes, each a few lines of numbers. **The place to start: change a hole or add one.** |
+| [`source/src/holes.js`](source/src/holes.js) | The courses: each hole a few lines of numbers, each course a few more for its plants, weather and wind. **The place to start: change a hole or add one.** |
 | [`source/src/terrain.js`](source/src/terrain.js) | How a hole's numbers become land: shores, dunes, marsh, creeks, tee, fairway, green and bunkers |
 | [`source/src/flora.js`](source/src/flora.js) | How each tree and grass is grown, and where everything stands |
 | [`source/src/golf.js`](source/src/golf.js) | The ball, the clubs, the swing, the shot camera and the score |

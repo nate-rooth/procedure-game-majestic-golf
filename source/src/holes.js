@@ -1,11 +1,14 @@
 // ============================================================================
-// the course: nine holes, each its own stretch of the island
+// the courses: nine holes each, every hole its own stretch of land
 // ============================================================================
 // Distances are metres. x runs along the island, +z is towards the ocean, -z towards the marsh and the river.
 // A hole says where its shores lie, where the tee, fairway, green, pin and bunkers are, what water and sand it
 // has, and how the wind blows. Everything left out takes the value in HDEF.
 //   shore   z0, a, f, p, c: the ocean shoreline z0 + a sin(f x + p) - c x^2; n0, na, nf, np, nc: the river shoreline;
-//           xe: half length of the island; ek: how tightly beach and dunes are wrapped round its ends
+//           xe: half length of the island; ek: how tightly beach and dunes are wrapped round its ends;
+//           cliff: the land meets the sea in a cliff this high, and no beach; up0: the height of the upland
+//   rumple  how much the fairway heaves (0 = smoothed flat); bunkD: how deep the bunkers are dug
+//   walls   dry stone walls as lines [x0, z0, x1, z1]; light: where the lighthouse stands [x, z]
 //   coves   bites the sea takes out of the ocean shore: [x, half width, depth, how tightly its banks are wrapped]
 //   dune    k: height of the foredune; win: stretches where it is lower, [x, width, how much]
 //   tee     [x, z, height]
@@ -18,16 +21,18 @@
 //   ham     tree islands in the marsh [x, z, radius]; trees: k = how thick the woods are, spec = trees set by hand
 //   wind    [x, z (direction it blows to), metres per second]
 const HDEF = {
-  shore: { z0: 102, a: 7, f: 0.011, p: 0.6, c: 0.00085, n0: -128, na: 12, nf: 0.013, np: 2.1, nc: 0.0011, xe: 212, ek: 1 },
+  shore: { z0: 102, a: 7, f: 0.011, p: 0.6, c: 0.00085, n0: -128, na: 12, nf: 0.013, np: 2.1, nc: 0.0011, xe: 212, ek: 1, cliff: 0, up0: 2.4 },
   coves: [], dune: { k: 1, win: [] }, fair: [], bunk: [], lag: [], creeks: [], waste: [], mounds: [], hollows: [], ham: [], trees: { k: 1 },
+  rumple: 0, bunkD: 0.85, walls: [],
   wind: [-0.447, -0.894, 2.7],
 };
 // The round takes a day, and there is no night in it. The sun comes up over the sea beyond the first green, climbs
-// across the ocean side of the island through the middle of the round, and sets down the last fairway. For hole n:
-// [bearing, height] in radians, and how warm the light is (1 = the gold of a low sun, less as it climbs)
-const sunOf = (n) => { const t = n / (HOLES.length - 1), el = mix(0.215, 0.13, t) + 0.38 * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
+// across the ocean side of the land through the middle of the round, and sets down the last fairway. For hole n:
+// [bearing, height] in radians, and how warm the light is (1 = the gold of a low sun, less as it climbs).
+// A course's theme says how high its sun gets (sunArc).
+const sunOf = (n) => { const t = n / (HOLES.length - 1), el = mix(0.215, 0.13, t) + TH.sunArc * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
 const WIDE = { c: 0.0003, nc: 0.0004, xe: 222, ek: 2.2 };   // a long straight stretch of island, for the longer holes
-const HOLES = [
+const C_SEA = [
   { name: 'Sea Oats', par: 3, seed: 0,
     dune: { k: 1, win: [[80, 40, 0.72]] },
     tee: [-80, -6, 7.5], fair: [[36, 17, 10], [60, 23.5, 10]],
@@ -105,3 +110,89 @@ const HOLES = [
     waste: [[150, -2, 134, 0, 11]], ham: [[0, -100, 14], [-190, -70, 9]],
     wind: [-0.9, -0.4, 2.5] },
 ];
+
+// ---------------------------------------------------------------- Dunmara Links: a rough, windy links on a northern shore
+// Tall dunes, heaving fairways, small deep bunkers, gorse, a burn, cliffs on three holes, and a lighthouse on the point.
+const CLIFF = { cliff: 12, up0: 11 };
+const C_LINKS = [
+  { name: 'The Strand', par: 4, seed: 21,
+    shore: { ...WIDE, z0: 106, n0: -132 }, dune: { k: 2.0, win: [[150, 34, 0.6]] },
+    tee: [-178, 6, 6.5], fair: [[-118, 12, 14], [-30, 18, 16], [60, 16, 15], [124, 14, 11]],
+    green: { c: [148, 15], r: 11, s: [0.14, 1.4, 0.07, 0.5], h: 4.4, tilt: [0.014, -0.012], und: [0.14, 0.24, 0.27, 0.3, 1.2] }, pin: [150, 17],
+    bunk: [[-40, 34, 3.4, 1.1], [-10, 3, 3.2, 2.6], [55, 31, 3.4, 0.3], [95, 2, 3.2, 3.1], [134, 27, 3.4, 4.4], [161, 22, 3.2, 1.9], [140, 3, 3.2, 5.2]],
+    creeks: [[-120, -62, -1.3, 80, 1.2, 5, 3, 1], [40, -64, -1.8, 78, 1.2, 5, 9, 1]], ham: [],
+    walls: [[-150, -22, -40, -30], [20, -34, 130, -26]], wind: [0.8, -0.6, 5.5] },
+  { name: 'The Burn', par: 4, seed: 22,
+    shore: { ...WIDE, z0: 106, n0: -138 }, dune: { k: 1.7 },
+    tee: [170, -24, 5.5], fair: [[112, -20, 14], [40, -12, 15], [-8, -8, 13], [-52, -4, 12], [-104, 2, 11]],
+    green: { c: [-132, 6], r: 10.5, s: [0.16, 2.2, 0.06, 1.5], h: 3.9, tilt: [-0.012, 0.014], und: [0.13, 0.26, 0.22, 0.2, 2] }, pin: [-135, 4],
+    bunk: [[60, -29, 3.3, 0.8], [10, 6, 3.3, 3.3], [-70, 12, 3.2, 2], [-118, 18, 3.4, 5], [-147, -3, 3.3, 1.2], [-126, -8, 3.2, 4.1]],
+    creeks: [[-30, 22, -1.6, 150, 2.2, 5, 1.1, 0.3], [100, -78, -1.4, 60, 1.2, 4.5, 8, 1]],
+    walls: [[150, 0, 60, 8], [-60, -32, -150, -24]], wind: [-0.3, -0.95, 6] },
+  { name: 'The Chasm', par: 3, seed: 23,
+    shore: { ...CLIFF }, coves: [[10, 34, 95, 1]], dune: { k: 0.5 },
+    tee: [-58, 30, 13.5], fair: [[50, 33, 8], [56, 34, 8]],
+    green: { c: [66, 34], r: 11, s: [0.12, 0.2, 0.07, 1], h: 12.6, tilt: [0.008, 0.01], und: [0.12, 0.27, 0.24, 2, 0.7] }, pin: [69, 36],
+    bunk: [[52, 23, 3.2, 1.7], [80, 45, 3.2, 0.6], [82, 24, 3, 3.9]],
+    walls: [[-110, 10, -70, 6], [86, 6, 150, 12]], wind: [-0.5, -0.87, 5] },
+  { name: 'The Dell', par: 5, seed: 24,
+    shore: { ...WIDE, z0: 128, a: 6, n0: -165, ek: 2.5 }, dune: { k: 2.3 },
+    tee: [-195, 30, 7], fair: [[-146, 4, 14], [-84, -40, 16], [-30, -18, 15], [46, 30, 16], [104, 12, 15], [148, -14, 12]],
+    green: { c: [180, -36], r: 11.5, s: [0.14, 1.1, 0.08, 4], h: 4.2, tilt: [-0.014, 0.012], und: [0.14, 0.24, 0.27, 2.2, 0.9] }, pin: [183, -39],
+    bunk: [[-96, -58, 3.4, 0.4], [-40, -36, 3.2, 2], [58, 48, 3.4, 1.3], [96, -6, 3.2, 3], [166, -24, 3.4, 4.6], [192, -27, 3.2, 0.9], [184, -52, 3.3, 2.2]],
+    mounds: [[-112, 8, 22, 11], [8, -32, 20, 10], [72, 54, 22, 12], [150, 22, 18, 10]],
+    creeks: [[-16, 12, -1.6, 170, 2.2, 5.5, 1.4, 0.3], [-150, -92, -1.3, 70, 1.2, 4.5, 8, 1]],
+    walls: [[-60, 24, 20, 56]], wind: [0.5, -0.85, 5] },
+  { name: 'Machair', par: 4, seed: 25,
+    shore: { ...WIDE, z0: 106, n0: -134 }, dune: { k: 1.5 },
+    tee: [-180, -30, 4.6], fair: [[-120, -28, 15], [-30, -22, 17], [60, -26, 16], [120, -30, 12]],
+    green: { c: [150, -32], r: 12, s: [0.13, 0.9, 0.09, 3], h: 3.6, tilt: [0.012, 0.012], und: [0.15, 0.28, 0.25, 1.3, 0.2] }, pin: [153, -30],
+    bunk: [[-60, -8, 3.3, 2.2], [-20, -40, 3.3, 1], [30, -8, 3.3, 3.4], [80, -44, 3.3, 5.2], [132, -18, 3.4, 0.5], [165, -24, 3.2, 2.8], [150, -48, 3.3, 4]],
+    creeks: [[-80, -64, -1.3, 70, 1.2, 4.5, 3, 1], [90, -66, -1.8, 66, 1.2, 4.5, 9, 1]],
+    walls: [[-160, -6, -30, 0], [10, 0, 150, -6]], wind: [-0.9, -0.4, 6.5] },
+  { name: 'Wee Stamp', par: 3, seed: 26,
+    dune: { k: 2.0, win: [[64, 26, 0.5]] },
+    tee: [-50, 34, 10.5], fair: [[52, 39, 6], [56, 40, 6]],
+    green: { c: [64, 40], r: 8.6, s: [0.1, 1.9, 0.06, 0.7], h: 6.6, tilt: [0.01, -0.008], und: [0.1, 0.33, 0.3, 0.8, 2.4] }, pin: [66, 42],
+    bunk: [[52, 32, 3, 1.2], [55, 50, 3, 0.2], [70, 51.5, 3, 3.3], [76.5, 38, 3, 4.6], [66, 28.5, 3, 2.4]],
+    mounds: [[84, 58, 15, 10], [40, 60, 13, 9]],
+    creeks: [[-100, -62, -1.4, 80, 1.2, 5, 5, 1], [40, -66, -1.75, 76, 1.2, 5, 11, 1]],
+    walls: [[-20, -10, 110, -4]], wind: [-0.2, -0.98, 6.5] },
+  { name: 'The Whins', par: 4, seed: 27,
+    shore: { ...WIDE, z0: 108, n0: -140 }, dune: { k: 1.8 },
+    tee: [-150, -14, 5.2], fair: [[-96, -12, 13], [-20, -2, 14], [40, 16, 12], [66, 24, 10]],
+    green: { c: [88, 31], r: 10.5, s: [0.13, 2.7, 0.07, 1], h: 4.6, tilt: [-0.012, -0.01], und: [0.13, 0.25, 0.28, 1.7, 0.4] }, pin: [90, 33],
+    bunk: [[-30, 14, 3.3, 2.4], [10, -15, 3.3, 0.7], [58, 35, 3.2, 3.8], [75, 19, 3.3, 5.4], [102, 38, 3.2, 1.5]],
+    creeks: [[-60, -74, -1.5, 76, 1.2, 5, 6, 1], [110, -70, -1.7, 70, 1.2, 5, 12, 1]],
+    trees: { k: 0.3, scrub: 3 }, walls: [[-120, 10, -40, 22]], wind: [0.9, 0.3, 4.5] },
+  { name: 'Lighthouse', par: 3, seed: 28,
+    shore: { z0: 102, a: 5, f: 0.011, p: 0.6, c: 0.0021, n0: -128, na: 8, nf: 0.013, np: 2.1, nc: 0.0025, xe: 214, ek: 1, cliff: 10, up0: 9.5 }, dune: { k: 0.5 },
+    tee: [20, 4, 12], fair: [[154, 2, 8], [162, 2, 8]],
+    green: { c: [174, 2], r: 11, s: [0.1, 0.4, 0.06, 2.4], h: 10.6, tilt: [0.01, 0.012], und: [0.12, 0.28, 0.22, 0.5, 1.5] }, pin: [177, 0],
+    bunk: [[160, 13, 3.2, 0.9], [167, -12, 3.2, 2.8], [186, 12, 3, 4.4]],
+    light: [197, -4], walls: [[40, -22, 120, -20]], wind: [-0.7, -0.7, 7] },
+  { name: 'Home', par: 4, seed: 29,
+    shore: { ...WIDE, z0: 106, n0: -134, cliff: 11, up0: 10.5 }, coves: [[-122, 16, 85, 1]], dune: { k: 0.55 },
+    tee: [176, 24, 13], fair: [[118, 30, 15], [30, 34, 16], [-60, 30, 15], [-98, 27, 12]],
+    green: { c: [-152, 28], r: 12, s: [0.13, 2.7, 0.07, 1], h: 11.6, tilt: [-0.012, -0.01], und: [0.13, 0.24, 0.28, 1.7, 0.4] }, pin: [-155, 30],
+    bunk: [[40, 50, 3.4, 2.4], [-20, 14, 3.3, 0.7], [-168, 22, 3.2, 3.8], [-150, 12, 3.3, 5.4], [-140, 42, 3.2, 1.2]],
+    light: [-196, 14], walls: [[150, -4, 20, 4], [-30, 0, -150, -4]], wind: [-0.9, -0.4, 5.5] },
+];
+
+// ---------------------------------------------------------------- the courses, and what sets each apart
+// th: what the shaders are told [cloud cover, how grey the light, how dry the turf, 0]; def: what its holes take
+// when they don't say; mix: which trees grow where (running shares); scrub: what grows in thickets; spec: the tree set
+// out by hand behind greens and tees; sunArc: how high the sun climbs at midday; and what is heard and seen overhead.
+const COURSES = [
+  { name: 'Sea Oats Island', about: 'A lowcountry ocean course', holes: C_SEA, th: [0, 0, 0, 0], def: {}, sunArc: 0.38,
+    models: ['palm', 'oak', 'pine', 'myrtle', 'snag', 'log'], bushes: ['myrtle'], scrub: 'myrtle', spec: 'palm', crickets: 1, pelicans: 1,
+    mix: { ham: [['palm', 0.5], ['oak', 0.8], ['myrtle', 1]], dune: [['palm', 0.6], ['myrtle', 1]], up: [['oak', 0.4], ['palm', 0.68], ['pine', 0.86], ['myrtle', 1]] } },
+  { name: 'Dunmara Links', about: 'A rough, windy links', holes: C_LINKS, th: [0.6, 0.55, 0.75, 0], sunArc: 0.26,
+    def: { rumple: 0.85, bunkD: 1.45, trees: { k: 0.16, scrub: 1.8 }, dune: { k: 1.8, win: [] } },
+    models: ['thorn', 'gorse', 'snag', 'log', 'wall', 'light'], bushes: ['gorse'], scrub: 'gorse', spec: null, crickets: 0, pelicans: 0,
+    mix: { ham: [['thorn', 0.4], ['gorse', 1]], dune: [['gorse', 1]], up: [['thorn', 0.3], ['gorse', 1]] } },
+];
+// the course being played: CN its number, HOLES its holes, TH what sets it apart
+let CN = 0, HOLES = C_SEA, TH = COURSES[0];
+function setCourse(c) { CN = c; TH = COURSES[c]; HOLES = TH.holes; }
+

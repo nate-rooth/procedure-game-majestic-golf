@@ -54,8 +54,8 @@ const tCourse = tex(1024, 1024, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST)
 
 // uniforms (floats): 0 view-projection, 16 shadow matrix, 32 camera + time, 36 right, 40 up, 44 forward (w: tan half
 // fov x, y, near), 48 sun, 52 resolution, 56 exposure / shafts / detail / warmth of the light, 60 mist level / density / sky seed, 64 wind,
-// 68 the cup (x, z), 72 the ball
-const UBN = 76, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
+// 68 the cup (x, z) and the way the hole runs, 72 the ball, 76 the course's weather
+const UBN = 80, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
 const ubo = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
 const VF = SS.VERTEX | SS.FRAGMENT;
@@ -120,30 +120,36 @@ const pRays = device.createRenderPipeline({ layout: 'auto', vertex: { module: mR
 const pPost = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fs', targets: [{ format: FMT }] } });
 
 // ---------------------------------------------------------------- what every hole shares
-await say('Growing palmettos and live oaks…', 0.25, 1500);
+await say('Growing the trees…', 0.25, 1500);
 // marks a load in progress (quality.js); leaving the page before it ends is not a crash
 keep('majesticgolfLoad', 1);
 addEventListener('pagehide', () => keep('majesticgolfLoad', ''));
-const MDL = makeModels();
-// all models share one vertex and one index buffer per kind; MS / MC[model * 3 + level] = index count, first index, base vertex
-const NM = MODELS.length, MS = new Uint32Array(NM * 9), MC = new Uint32Array(NM * 9);
-const packMeshes = (key, stride, R) => {
-  let nV = 0, nI = 0;
-  for (const md of MODELS) for (const m of md[key]) { nV += m.nv; nI += m.ib.length; }
-  const allV = new Uint8Array(nV * stride), allI = new Uint32Array(nI);
-  nV = nI = 0;
-  MODELS.forEach((md, k) => md[key].forEach((m, l) => { R[(k * 3 + l) * 3] = m.ib.length; R[(k * 3 + l) * 3 + 1] = nI; R[(k * 3 + l) * 3 + 2] = nV; allV.set(new Uint8Array(m.vb), nV * stride); allI.set(m.ib, nI); nV += m.nv; nI += m.ib.length; }));
-  return [buf(allV, BU.VERTEX), buf(allI, BU.INDEX)];
-};
-const [vbMesh, ibMesh] = packMeshes('solid', 16, MS), [vbCards, ibCards] = packMeshes('cards', 20, MC);
-// bounding sphere of each model, for culling: centre height and radius
-const MB = new Float32Array(NM * 2);
-MODELS.forEach((md, k) => { MB[k * 2] = md.h * 0.5; MB[k * 2 + 1] = hypot(md.h * 0.5, md.cr) * 1.05; md.solid = md.cards = 0; });
+// The models of the course being played: grown when a course is chosen, packed into one vertex and one index buffer
+// per kind. MS / MC[model * 3 + level] = index count, first index, base vertex; MB = each model's bounding sphere
+// (centre height and radius), for culling
+let MDL, NM = 0, MS, MC, MB, dynN, vbMesh, ibMesh, vbCards, ibCards;
+function packModels() {
+  for (const b of [vbMesh, ibMesh, vbCards, ibCards]) if (b) b.destroy();
+  MDL = makeModels();
+  NM = MODELS.length; MS = new Uint32Array(NM * 9); MC = new Uint32Array(NM * 9); MB = new Float32Array(NM * 2); dynN = new Uint32Array(NM * 3);
+  const packMeshes = (key, stride, R) => {
+    let nV = 0, nI = 0;
+    for (const md of MODELS) for (const m of md[key]) { nV += m.nv; nI += m.ib.length; }
+    const allV = new Uint8Array(nV * stride), allI = new Uint32Array(nI);
+    nV = nI = 0;
+    MODELS.forEach((md, k) => md[key].forEach((m, l) => { R[(k * 3 + l) * 3] = m.ib.length; R[(k * 3 + l) * 3 + 1] = nI; R[(k * 3 + l) * 3 + 2] = nV; allV.set(new Uint8Array(m.vb), nV * stride); allI.set(m.ib, nI); nV += m.nv; nI += m.ib.length; }));
+    return [buf(allV, BU.VERTEX), buf(allI, BU.INDEX)];
+  };
+  [vbMesh, ibMesh] = packMeshes('solid', 16, MS); [vbCards, ibCards] = packMeshes('cards', 20, MC);
+  MODELS.forEach((md, k) => { MB[k * 2] = md.h * 0.5; MB[k * 2 + 1] = hypot(md.h * 0.5, md.cr) * 1.05; md.solid = md.cards = 0; });
+}
+// the course the last visit was on (or ?course=1..)
+{ let c = 0; try { c = +localStorage.majesticgolfCourse | 0; } catch {} if (QS.has('course')) c = (+QS.get('course') | 0) - 1; setCourse(clamp(c, 0, COURSES.length - 1)); }
+packModels();
 // the ground: the same grid for every hole, refilled with each one's heights
 const NTI = (GN - 1) * (GN - 1) * 6;
 const vbTerrain = device.createBuffer({ size: GN * GN * 16, usage: BU.VERTEX | BU.COPY_DST }), ibTerrain = device.createBuffer({ size: NTI * 4, usage: BU.INDEX | BU.COPY_DST });
 const TSTART = new Uint32Array(CELLS * CELLS + 1); for (let c = 0; c <= CELLS * CELLS; c++) TSTART[c] = c * ((GN - 1) / CELLS) ** 2;
-const dynN = new Uint32Array(NM * 3);
 const motes = new Float32Array(2200 * 4); for (let i = 0; i < motes.length; i++) motes[i] = rnd();
 const ibMotes = buf(motes, BU.VERTEX), nMote = motes.length / 4;
 { // the detail texture and its mips
@@ -192,6 +198,7 @@ async function buildHole(n) {
     UB[64] = UBS[64] = HO.wind[0]; UB[65] = UBS[65] = HO.wind[1]; UB[66] = UBS[66] = 1;
     UB[60] = SEA + 0.6; UB[61] = 1; UB[62] = ihash(1, 2, 3) * 60;
     UB[68] = PIN[0]; UB[69] = PIN[1]; UB[70] = HDX; UB[71] = HDZ; UB[73] = -100;
+    for (let i = 0; i < 4; i++) UB[76 + i] = UBS[76 + i] = TH.th[i];
     UBS[58] = 1;
     Q.writeBuffer(uboS, 0, UBS);
   }
@@ -694,6 +701,8 @@ $('sx').onclick = () => shotToggle();
 $('sa').onclick = () => { sound(); if (!mob) capture(); nextHole(); };
 $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
 // any hole can be played from the menu
+// any course too: it opens at the hole its round had reached
+COURSES.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.name; b.onclick = () => { if (i === CN) return; sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(-1, 1, i); }; $('cp').append(b); });
 $('hp').querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(i, 1); }; });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => reload(2 - i); });

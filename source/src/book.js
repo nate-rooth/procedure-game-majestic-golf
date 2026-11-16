@@ -17,6 +17,8 @@ const bkH = (K, x, z) => {
   return a + (b - a) * u + (c - a) * v + (a - b - c + K.MH[i + K.N + 1]) * u * v;
 };
 function bookBuild() {
+  BOOK.length = 0; bkCache.clear();
+  bkEl.over.querySelectorAll('div').forEach((d, i) => { d.querySelector('b').textContent = `${i + 1} · ${HOLES[i].name}`; d.querySelector('span').textContent = `Par ${HOLES[i].par}`; d.querySelector('canvas').dataset.w = ''; });
   for (let n = 0; n < HOLES.length; n++) {
     setHole(n);
     const L = genTerrain(1), N = L.N, K = { MH: L.MH, N, gs: L.gs, ty: new Uint8Array(N * N), haz: [] }, gap = HO.trees.gap || 26;

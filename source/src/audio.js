@@ -73,7 +73,7 @@ function mkSound(ac) {
     roar.gain.setTargetAtTime(near * (0.16 + 0.06 * w), t, 0.4); wash.gain.setTargetAtTime(near * near * 0.05 * pow(max(w, 0), 2.5), t, 0.25);
     // crickets where the marsh is near
     const mar = MARF[fidx(x, z)] > 0.3 || MARF[fidx(x, z - 25)] > 0.3 ? 1 : 0.3;
-    crick.gain.setTargetAtTime(0.009 * mar * (1 - high), t, 1);
+    crick.gain.setTargetAtTime(0.009 * mar * (1 - high) * TH.crickets, t, 1);
     if (t > tC) { // a trill of three or four chirps
       let tt = t; const n = 3 + (Math.random() * 2 | 0);
       for (let k = 0; k < n; k++) { cg.gain.setValueAtTime(0, tt); cg.gain.linearRampToValueAtTime(1, tt + 0.012); cg.gain.linearRampToValueAtTime(0, tt + 0.03); tt += 0.042; }
