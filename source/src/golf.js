@@ -107,9 +107,17 @@ let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false;
 let ROUND = new Array(HOLES.length).fill(0);
 try { const r = JSON.parse(localStorage.majesticgolfRound || '0'); if (r && r.s.length === HOLES.length) ROUND = r.s.map((v) => v | 0); } catch {}
 const saveRound = () => keep('majesticgolfRound', JSON.stringify({ h: HN, s: ROUND }));
-let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, trT = 0, fade = 0, landed = false, penalty = false;
+let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, fade = 0, landed = false, penalty = false;
 const FROM = new Float64Array(3), SHD = new Float64Array(2);
-const ARC = new Float32Array(400 * 3), TRL = new Float32Array(256 * 3);
+const ARC = new Float32Array(400 * 3), TRMAX = 1200, TRL = new Float32Array(TRMAX * 3);
+// The tracer follows the ball from the club to where it stops: a point for every 40 cm it travels, in the air or
+// along the ground, and one exactly where it touches down at each bounce (always = whatever the distance)
+function trPut(always) {
+  if (trN >= TRMAX) return;
+  const a = trN * 3, y = B[1] + (B[6] === 2 ? 0.03 : 0);
+  if (!always && trN) { const dx = B[0] - TRL[a - 3], dy = y - TRL[a - 2], dz = B[2] - TRL[a - 1]; if (dx * dx + dy * dy + dz * dz < 0.16) return; }
+  TRL[a] = B[0]; TRL[a + 1] = y; TRL[a + 2] = B[2]; trN++;
+}
 // camera glide: from where it is to a new place and bearing
 const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
@@ -230,7 +238,7 @@ function strike(p, e) {
   launch(B, B[0], B[1], B[2], club, p, aimYaw + off * k + g1 * L_S[lieNow] * 0.25, lieNow, 1 - min(abs(off) * 5, 0.6));
   strokes++; landed = false; penalty = false;
   SHD[0] = sin(aimYaw); SHD[1] = -cos(aimYaw);
-  chase = !isPutt(club) && p * CLUBS[club][4] > 55; shotT = 0; restT = 0; trN = 0; trT = 0; fade = 1;
+  chase = !isPutt(club) && p * CLUBS[club][4] > 55; shotT = 0; restT = 0; trN = 0; fade = 1; trPut(1);
   sfx(isPutt(club) ? 2 : 1, isPutt(club) ? p * 0.6 : p * min(1, 0.35 + CLUBS[club][4] / 200));
   note(off === 0 ? 'Pure strike' : off > 0 ? (off > 0.08 ? 'Early · sliced right' : 'A touch early · drifting right') : off < -0.08 ? 'Late · pulled left' : 'A touch late · drifting left');
   setMode(2); hudText();
@@ -327,10 +335,9 @@ function golfTick(dt) {
         const e = ballStep(B, dt / n);
         if (e === 1) { const lie = surfAt(B[0], B[2]); sfx(lie > 3 ? 4 : 3, min(bounceV / 14, 1)); landed = true; }
         else if (e === 2) { sfx(5, 1); penalty = true; }
-        else if (e === 3) { sfx(6, 1); holeOut(); return; }
+        else if (e === 3) { sfx(6, 1); trPut(1); holeOut(); return; }
+        trPut(e);
       }
-      // the tracer: a point every sixtieth of a second while it is in the air
-      trT += dt; if (B[6] === 1 && trT > 1 / 60 && trN < 256) { trT = 0; TRL[trN * 3] = B[0]; TRL[trN * 3 + 1] = B[1]; TRL[trN * 3 + 2] = B[2]; trN++; }
     } else {
       // at rest: a moment to take it in, then on to the ball (or back, after a ball in the water)
       restT += dt;
@@ -378,7 +385,7 @@ function hudLive() {
 
 // ---------------------------------------------------------------- drawing
 const BI = new Float32Array(4), ibBall = device.createBuffer({ size: 16, usage: BU.VERTEX | BU.COPY_DST });
-const LMAX = 6000, LV7 = new Float32Array(LMAX * 7), vbLines = device.createBuffer({ size: LV7.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+const LMAX = 9000, LV7 = new Float32Array(LMAX * 7), vbLines = device.createBuffer({ size: LV7.byteLength, usage: BU.VERTEX | BU.COPY_DST });
 let lN = 0;
 // a ribbon from a to b that faces the eye, w wide: brightness, alpha at both ends, dash coordinate at both ends
 function seg(ax, ay, az, bx, by, bz, w, br, a0, a1, d0, d1) {
@@ -407,9 +414,9 @@ function golfUniforms(m) {
     }
   }
   if (trN > 1 && fade > 0) {
-    // the tracer: bright at the ball, fading back along its flight
+    // the tracer: bright at the ball, fading back along its flight, its bounces and its roll
     for (let i = 0; i < trN - 1; i++) { const a = i * 3, u0 = i / trN, u1 = (i + 1) / trN; seg(TRL[a], TRL[a + 1], TRL[a + 2], TRL[a + 3], TRL[a + 4], TRL[a + 5], 0.0012, 2.2, fade * u0 * u0 * 0.8, fade * u1 * u1 * 0.8, -1, -1); }
-    if (B[6] === 1) { const a = (trN - 1) * 3; seg(TRL[a], TRL[a + 1], TRL[a + 2], B[0], B[1], B[2], 0.0012, 2.2, fade * 0.8, fade * 0.8, -1, -1); }
+    if (B[6]) { const a = (trN - 1) * 3; seg(TRL[a], TRL[a + 1], TRL[a + 2], B[0], B[1], B[2], 0.0012, 2.2, fade * 0.8, fade * 0.8, -1, -1); }
   }
   if (lN) Q.writeBuffer(vbLines, 0, LV7, 0, lN * 7);
 }
