@@ -24,13 +24,23 @@ const HDEF = {
   shore: { z0: 102, a: 7, f: 0.011, p: 0.6, c: 0.00085, n0: -128, na: 12, nf: 0.013, np: 2.1, nc: 0.0011, xe: 212, ek: 1, cliff: 0, up0: 2.4 },
   coves: [], dune: { k: 1, win: [] }, fair: [], bunk: [], lag: [], creeks: [], waste: [], mounds: [], hollows: [], ham: [], trees: { k: 1 },
   rumple: 0, bunkD: 0.85, walls: [],
+  // inland courses (land: 1). mt is the lie of the land: its height at the middle of the map, its fall to the east and
+  // the north (per metre), the size and grain of its ridges and hollows, how far the land gives way to the line of
+  // play and over what distances from it, how fast the ground climbs to either side of the hole, the lowest dry ground,
+  // the height of the rim of ridges round the map and where it starts, the bearings a view is left open on (and how
+  // far the land falls away there), and any rounded summits [x, z, radius, height].
+  // streams: [half width, x, z, x, z, ...] from head to foot. ledges: cliffs [x, z, bearing of the fall, height,
+  // half length, reach]. basins: lakes [x, z, radius, slope of the land round it]
+  land: 0, mt: { h0: 20, gx: 0, gz: 0, amp: 8, f: 0.0045, cor: 0.9, cw: [14, 60], wall: 0, floor: 1.2, rim: 36, rim0: 125, open: [], drop: 0, dome: [] },
+  streams: [], ledges: [], basins: [],
   wind: [-0.447, -0.894, 2.7],
 };
 // The round takes a day, and there is no night in it. The sun comes up over the sea beyond the first green, climbs
 // across the ocean side of the land through the middle of the round, and sets down the last fairway. For hole n:
 // [bearing, height] in radians, and how warm the light is (1 = the gold of a low sun, less as it climbs).
 // A course's theme says how high its sun gets (sunArc).
-const sunOf = (n) => { const t = n / (HOLES.length - 1), el = mix(0.215, 0.13, t) + TH.sunArc * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
+// (and how low it starts and ends: among tall trees it has to stand higher to reach the fairways)
+const sunOf = (n) => { const t = n / (HOLES.length - 1), lo = TH.sunLow || [0.215, 0.13], el = mix(lo[0], lo[1], t) + TH.sunArc * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
 const WIDE = { c: 0.0003, nc: 0.0004, xe: 222, ek: 2.2 };   // a long straight stretch of island, for the longer holes
 const C_SEA = [
   { name: 'Sea Oats', par: 3, seed: 0,
@@ -178,6 +188,57 @@ const C_LINKS = [
     bunk: [[40, 50, 3.4, 2.4], [-20, 14, 3.3, 0.7], [-168, 22, 3.2, 3.8], [-150, 12, 3.3, 5.4], [-140, 42, 3.2, 1.2]],
     light: [-196, 14], walls: [[150, -4, 20, 4], [-30, 0, -150, -4]], wind: [-0.9, -0.4, 5.5] },
 ];
+// Kestrel Falls: a mountain course. Ridges, hollows, a lake far below, streams that come down over ledges of rock.
+// Heights are metres above each hole's lowest water. The fairway's turns carry a fourth number: their height.
+const C_MTN = [
+  { name: 'First Light', par: 4, seed: 40,
+    mt: { h0: 30, gx: -0.1, gz: -0.01, open: [[0.3, 0.75]], drop: 30 }, basins: [[480, 110, 295, 0.3]],
+    tee: [-175, -45, 46], fair: [[-118, -36, 15, 38], [-40, -18, 17, 27], [40, 6, 16, 20], [92, 26, 13, 17]],
+    green: { c: [146, 44], r: 12.5, s: [0.12, 0.6, 0.07, 2], h: 15, tilt: [-0.012, 0.006], und: [0.12, 0.24, 0.26, 0.4, 1.1] }, pin: [149, 47],
+    bunk: [[-30, 4, 4, 1], [50, -14, 4.2, 2.2], [128, 34, 3.6, 0.4], [152, 62, 3.8, 3]], wind: [0.6, 0.5, 2] },
+  { name: 'Laurel Branch', par: 4, seed: 41,
+    mt: { h0: 24, gx: -0.02, gz: 0.08 }, streams: [[1.5, 30, 215, 52, 140, 96, 70, 74, 8, 82, -60, 60, -130, 70, -230]],
+    tee: [-178, 30, 28], fair: [[-120, 22, 15, 25], [-45, 4, 16, 21], [30, -14, 15, 19.5]],
+    green: { c: [128, -36], r: 12, s: [0.13, 1.9, 0.08, 0.5], h: 20.5, tilt: [0.01, 0.012], und: [0.13, 0.26, 0.23, 1.2, 0.3] }, pin: [125, -33],
+    bunk: [[-52, 24, 4, 0.5], [112, -22, 3.6, 2], [140, -52, 3.8, 4]], wind: [0.3, -0.7, 1.8] },
+  { name: 'The Falls', par: 3, seed: 42,
+    mt: { h0: 26, gx: -0.03, gz: -0.06, amp: 6, cor: 0 }, basins: [[10, 22, 34, 0.22]], ledges: [[-28, -52, 1.1, 20, 85, 50]],
+    streams: [[2.5, -110, -215, -70, -140, -22, -75, 4, -42, 14, -14, 12, 5]],
+    tee: [60, 100, 17],
+    green: { c: [-14, -22], r: 11, s: [0.12, 2.4, 0.08, 1], h: 3.2, tilt: [0.008, 0.014], und: [0.11, 0.27, 0.25, 0.9, 2] }, pin: [-16, -24],
+    bunk: [[-30, -8, 3.6, 1], [-8, -41, 3.2, 3]], wind: [-0.4, -0.6, 1.5] },
+  { name: 'Switchback', par: 5, seed: 43,
+    mt: { h0: 30, gz: 0.14 }, streams: [[1.4, -70, 215, -40, 120, -20, 30, 0, -60, 8, -114, 20, -170, 30, -235]],
+    tee: [-150, -140, 11], fair: [[-95, -138, 15, 12], [-40, -132, 16, 14], [40, -98, 16, 20], [86, -40, 15, 27], [84, 30, 15, 34], [50, 80, 13, 39]],
+    green: { c: [8, 112], r: 12, s: [0.14, 0.3, 0.07, 3], h: 43, tilt: [0.006, -0.015], und: [0.13, 0.25, 0.27, 2.2, 0.7], tier: [1.9, 0.5, 0] }, pin: [5, 115],
+    bunk: [[60, -66, 4, 1], [104, 0, 4, 2.5], [64, 44, 3.8, 0.3], [-8, 100, 3.6, 4], [24, 126, 3.6, 1.6]], wind: [0.5, -0.5, 2.2] },
+  { name: 'The Bald', par: 3, seed: 44,
+    mt: { h0: 36, amp: 7, cor: 0, rim: 0, rim0: 120, open: [[0, 3.3]], drop: 30, dome: [[-70, 10, 80, 22], [75, -5, 70, 20]] },
+    tee: [-72, 14, 61],
+    green: { c: [82, -8], r: 12.5, s: [0.13, 1.2, 0.07, 2.5], h: 58.5, tilt: [-0.012, -0.008], und: [0.15, 0.24, 0.26, 0.2, 1.5] }, pin: [85, -6],
+    bunk: [[64, -20, 3.6, 1], [86, 10, 3.6, 2.6], [100, -16, 3.4, 4.2]], trees: { k: 1.2, top: 49 }, wind: [0.8, 0.3, 4] },
+  { name: 'Hemlock Hollow', par: 4, seed: 45,
+    mt: { h0: 22, gx: 0.035, gz: 0.03, amp: 6, wall: 0.3, cw: [12, 45] }, streams: [[1.5, 215, 92, 133, 67, 61, 37, -19, 9, -81, -19, -135, -52, -200, -80, -240, -95]],
+    tee: [176, 112, 31], fair: [[122, 92, 13, 28], [50, 62, 13, 24.5], [-30, 34, 13, 21], [-92, 6, 12, 18.5]],
+    green: { c: [-146, -22], r: 11.5, s: [0.12, 2, 0.08, 0], h: 17, tilt: [-0.01, -0.006], und: [0.12, 0.26, 0.24, 1.5, 0.2] }, pin: [-148, -20],
+    bunk: [[40, 78, 3.6, 1], [-100, 22, 3.6, 2], [-158, -6, 3.4, 0.5], [-130, -34, 3.2, 3]], trees: { k: 2 }, wind: [-0.8, -0.3, 1.2] },
+  { name: 'Lake View', par: 4, seed: 46,
+    mt: { h0: 28, gx: -0.07, gz: 0.07, open: [[-0.78, 0.8]], drop: 20 }, basins: [[340, -330, 322, 0.2]],
+    tee: [-170, 120, 47], fair: [[-116, 98, 15, 40], [-40, 60, 17, 28], [36, 14, 16, 16], [84, -22, 13, 8]],
+    green: { c: [126, -56], r: 12.5, s: [0.13, 0.9, 0.08, 3.2], h: 4.2, tilt: [0.01, -0.01], und: [0.12, 0.25, 0.25, 2.6, 1] }, pin: [129, -58],
+    bunk: [[-30, 36, 4, 1], [50, 34, 4, 2], [112, -38, 3.6, 0.5], [146, -50, 3.6, 3.3]], wind: [0.7, -0.4, 2.5] },
+  { name: 'Cascade', par: 3, seed: 47,
+    mt: { h0: 24, gx: 0.02, gz: 0.17, amp: 6, cor: 0 }, ledges: [[-50, 70, -1.571, 9, 45, 30], [-48, 8, -1.571, 7, 40, 25], [26.8, 84.4, -1.864, 8, 40, 60, 1]],
+    streams: [[1.6, -50, 220, -42, 130, -56, 60, -44, 5, -8, -17, 26, -30, 44, -80, 40, -160, 50, -235]],
+    tee: [30, 95, 40],
+    green: { c: [-12, -45], r: 11.5, s: [0.12, 1.5, 0.07, 0.8], h: 12, tilt: [0.004, 0.016], und: [0.12, 0.25, 0.27, 0.6, 2.4] }, pin: [-10, -47],
+    bunk: [[-28, -52, 3.4, 1], [4, -58, 3.4, 2.6]], wind: [-0.6, -0.5, 1.6] },
+  { name: 'Homeward', par: 4, seed: 48,
+    mt: { h0: 20, gx: -0.045, gz: 0.03, open: [[3.0, 0.5]], drop: 25 },
+    tee: [182, -60, 12], fair: [[124, -50, 16, 13.5], [40, -28, 18, 17], [-44, -2, 17, 21], [-104, 18, 13, 24.5]],
+    green: { c: [-158, 36], r: 13, s: [0.13, 2.8, 0.07, 1.4], h: 28, tilt: [0.012, 0.004], und: [0.14, 0.23, 0.27, 1.9, 0.5] }, pin: [-161, 38],
+    bunk: [[60, -10, 4.2, 1], [-30, -22, 4, 2.2], [-140, 22, 3.8, 0.4], [-166, 52, 3.8, 3.5], [-150, 54, 3.4, 5]], wind: [-0.9, 0.2, 2] },
+];
 
 // ---------------------------------------------------------------- the courses, and what sets each apart
 // th: what the shaders are told [cloud cover, how grey the light, how dry the turf, 0]; def: what its holes take
@@ -191,6 +252,10 @@ const COURSES = [
     def: { rumple: 0.85, bunkD: 1.45, trees: { k: 0.16, scrub: 1.8 }, dune: { k: 1.8, win: [] } },
     models: ['thorn', 'gorse', 'snag', 'log', 'wall', 'light'], bushes: ['gorse'], scrub: 'gorse', spec: null, crickets: 0, pelicans: 0,
     mix: { ham: [['thorn', 0.4], ['gorse', 1]], dune: [['gorse', 1]], up: [['thorn', 0.3], ['gorse', 1]] } },
+  { name: 'Kestrel Falls', about: 'A mountain course of ridges and waterfalls', holes: C_MTN, th: [0.3, 0, 0, 1], sunArc: 0.34, sunLow: [0.3, 0.2],
+    def: { land: 1, bunkD: 0.75, trees: { k: 1.4 } }, say: ['Raising the ridges', 'Planting the forest'],
+    models: ['maple', 'hemlock', 'pine', 'myrtle', 'rock', 'snag', 'log'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.6, pelicans: 0,
+    mix: { ham: [['hemlock', 1]], dune: [['maple', 1]], up: [['maple', 0.86], ['pine', 1]] } },
 ];
 // the course being played: CN its number, HOLES its holes, TH what sets it apart
 let CN = 0, HOLES = C_SEA, TH = COURSES[0];

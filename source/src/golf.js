@@ -32,7 +32,7 @@ function ballStep(S, dt) {
     S[3] += ax * dt; S[4] += ay * dt; S[5] += az * dt; S[0] += S[3] * dt; S[1] += S[4] * dt; S[2] += S[5] * dt;
     const g = gh(S[0], S[2]);
     if (S[1] > g + BR) return 0;
-    if (g < SEA - 0.03) { S[6] = 0; return 2; }
+    if (wetAt(S[0], S[2], g)) { S[6] = 0; return 2; }
     let nx = (gh(S[0] - 0.3, S[2]) - gh(S[0] + 0.3, S[2])) / 0.6, nz = (gh(S[0], S[2] - 0.3) - gh(S[0], S[2] + 0.3)) / 0.6; const nl = sqrt(nx * nx + 1 + nz * nz); nx /= nl; nz /= nl;
     const vn = S[3] * nx + S[4] / nl + S[5] * nz;
     S[1] = g + BR;
@@ -50,7 +50,7 @@ function ballStep(S, dt) {
   }
   if (S[6] === 2) {
     const g = gh(S[0], S[2]);
-    if (g < SEA - 0.03) { S[6] = 0; return 2; }
+    if (wetAt(S[0], S[2], g)) { S[6] = 0; return 2; }
     const dx = (gh(S[0] + 0.3, S[2]) - gh(S[0] - 0.3, S[2])) / 0.6, dz = (gh(S[0], S[2] + 0.3) - gh(S[0], S[2] - 0.3)) / 0.6;
     const dec = L_D[surfAt(S[0], S[2])], sp = sqrt(S[3] * S[3] + S[5] * S[5]);
     // the slope pulls it downhill; the grass slows it
@@ -99,8 +99,8 @@ function launch(S, x, y, z, c, power, yaw, lie, pure = 1) {
 function simShot(c, power, yaw) {
   launch(SB, B[0], B[1], B[2], c, power, yaw, lieNow);
   // (a ball that drops counts as having gone the distance, so the mark is the gentlest swing that gets there)
-  simWet = false;
-  for (let i = 0; i < 6000; i++) { const e = ballStep(SB, 1 / 120); if (e === 3) return tgtD + 0.01; if (e === 2) simWet = true; if (e > 1) break; }
+  simWet = false; simLX = 1e9;
+  for (let i = 0; i < 6000; i++) { const e = ballStep(SB, 1 / 120); if (e === 1 && simLX > 1e8) { simLX = SB[0]; simLZ = SB[2]; } if (e === 3) return tgtD + 0.01; if (e === 2) simWet = true; if (e > 1) break; }
   return hypot(SB[0] - B[0], SB[2] - B[2]);
 }
 
@@ -108,7 +108,7 @@ function simShot(c, power, yaw) {
 // mode: 0 wandering (the game leaves the camera alone), 1 at the ball, 2 watching a shot, 3 holed out
 let gMode = 0, started = false, strokes = 0, club = 5, lieNow = 1, pinD = 0, aimYaw = 0, pRef = 1, holed = false;
 // what the shot at hand is played to: the pin, or on a long hole a spot on the fairway (tgtD metres away)
-let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false;
+let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false, simLX = 1e9, simLZ = 0;   // (simLX, simLZ: where a simulated shot first came down)
 // the round: strokes taken on each hole (0 = not played yet); kept between visits
 // (each course has a round of its own)
 let ROUND = [];
@@ -160,7 +160,16 @@ function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4]
 // the pose behind the ball for bearing `yaw`: writes x, y, z into GL[6..8]
 function addressPose(yaw) {
   const D = isPutt(club) ? 3.0 : 2.6, x = B[0] - sin(yaw) * D, z = B[2] + cos(yaw) * D;
-  GL[6] = x; GL[7] = max(gh(x, z) + 1.15, B[1] + (isPutt(club) ? 1.5 : 1.6)); GL[8] = z;
+  GL[6] = x; GL[7] = max(gh(x, z) + 1.15, B[1] + (isPutt(club) ? 1.5 : 1.6)) + (isPutt(club) ? 0 : camUp); GL[8] = z;
+}
+// How far the camera behind the ball has to rise for the target to show over the ground in front of it: on a tee at
+// the top of a cliff, or behind a hump, the green would otherwise be out of sight below the edge
+let camUp = 0;
+function sightUp() {
+  if (isPutt(club)) return 0;
+  const yaw = atan2(tgtX - B[0], -(tgtZ - B[2])), sx = sin(yaw), sz = -cos(yaw), cx = B[0] - sx * 2.6, cz = B[2] - sz * 2.6, ty = gh(tgtX, tgtZ) + 0.6, L = tgtD + 2.6;
+  for (let up = 0; up < 6; up += 0.4) { const cy = B[1] + 1.6 + up; let ok = true; for (let d = 3; d < min(L, 70); d += 1.5) if (gh(cx + sx * d, cz + sz * d) + 0.2 > cy + (ty - cy) * d / L) { ok = false; break; } if (ok) return up; }
+  return 6;
 }
 function glideTo(x, y, z, yaw, pit, dur) {
   GL[0] = F[CX]; GL[1] = F[CY]; GL[2] = F[CZ]; GL[3] = F[YAW]; GL[4] = F[PIT];
@@ -186,7 +195,7 @@ function setRef() {
   let lo = 0.04, hi = 1;
   if (simShot(club, 1, yaw) < need) lo = 1;
   else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw) < need) lo = m; else hi = m; }
-  noCup = false; pRef = lo; arcDirty = true;
+  noCup = false; pRef = lo; arcDirty = true; camUp = sightUp();
 }
 // In a bunker the club for the distance may not have the loft to clear the face. If the shot would stay in the sand
 // the caddie hands over the next more lofted club, as far as the lob wedge
@@ -206,8 +215,11 @@ function caddie() {
   for (let r = reach; r > 50; r -= 16) {
     alongAt(min(s0 + r, tot)); tgtX = P2[0]; tgtZ = P2[1]; tgtD = hypot(tgtX - B[0], tgtZ - B[2]);
     club = pickClub(); clubUp();
-    simShot(club, pRef, atan2(tgtX - B[0], -(tgtZ - B[2])));
-    if (!simWet && gh(tgtX, tgtZ) > 0.5 && wdist(tgtX, tgtZ) > 13 && wdist(SB[0], SB[2]) > 8) break;
+    // Safe: the shot as meant comes down and stops well clear of the water, and so do shots a little long and a
+    // little to either side of it (one that pitches a yard over, on fairway instead of rough, can run on 15 yards)
+    const yaw = atan2(tgtX - B[0], -(tgtZ - B[2])); let ok = gh(tgtX, tgtZ) > 0.5 && wdist(tgtX, tgtZ) > 13;
+    for (const v of [[0, 0, 8], [0.015, 0.006, 5], [0.015, -0.006, 5], [-0.015, 0.006, 5], [-0.015, -0.006, 5], [0.03, 0, 5]]) { if (!ok) break; simShot(club, min(pRef + v[0], 1), yaw + v[1]); ok = !simWet && wdist(SB[0], SB[2]) > v[2] && (simLX > 1e8 || wdist(simLX, simLZ) > 6); }
+    if (ok) break;
   }
 }
 // stand behind the ball, facing the shot (gliding there from wherever the camera is)
@@ -216,7 +228,7 @@ function toBall(dur = 0.9) {
   caddie();
   aimYaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
   addressPose(aimYaw);
-  glideTo(GL[6], GL[7], GL[8], aimYaw, isPutt(club) ? -0.3 : -0.1, dur);
+  glideTo(GL[6], GL[7], GL[8], aimYaw, isPutt(club) ? -0.3 : -0.1 - camUp * 0.03, dur);
   fly = true; onG = false; setMode(1); swingCancel(); hudText();
 }
 // start the hole again from its tee

@@ -94,7 +94,7 @@ fn kar(c: vec3f) -> vec4f { let w = 1. / (1. + max(c.r, max(c.g, c.b))); return 
 // g.mis.w says how warm the light is: 1 at sunrise and sunset, when the sun is low and golden, less as it climbs
 // and the day turns clear and blue.
 const S_G = S_SS + /*wgsl*/`
-struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f, th: vec4f };
+struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f, th: vec4f, lake: vec4f };
 // g.th is the course's weather: x how much cloud, y how grey and cool the light, z how dry the turf
 fn grey(c: vec3f, k: f32) -> vec3f { let l = dot(c, vec3f(.3, .5, .2)); return mix(c, vec3f(l) * vec3f(.86, .94, 1.06), k); }
 fn sunc() -> vec3f { return grey(mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w), g.th.y * .55) * (1. - .3 * g.th.y); }
@@ -162,7 +162,7 @@ fn open(p: vec3f) -> f32 { return mix(1. - .6 * gmap(p).r, 1., ss(4., 14., p.y -
 fn amb(n: vec3f, o: f32) -> vec3f {
   let up = n.y * .5 + .5; let sd = sat(dot(n.xz, normalize(g.sun.xz)) * .5 + .5);
   let w = g.mis.w; let sky = mix(mix(vec3f(.27, .38, .62), vec3f(.20, .29, .50), w), mix(vec3f(.50, .52, .56), vec3f(.60, .44, .30), w), sd * sd * (1. - .5 * up));
-  return mix(vec3f(.085, .075, .052), sky, up * up * (3. - 2. * up)) * o;
+  return mix(vec3f(.085, .075, .052), sky, up * up * (3. - 2. * up)) * o * (1. + .95 * g.th.w);   // (more light gets about in a bright forest)
 }
 fn fog(c: vec3f, wp: vec3f) -> vec3f {
   let v = wp - g.cam.xyz; let d = length(v); let rd = v / d;
@@ -178,6 +178,14 @@ fn tsway(b: vec3f, h: f32) -> vec3f {
 `;
 // clouds: sunlit heaps low over the horizon and high streaks, both catching the evening light. rgb + cover
 const S_SKY = S_NZ + /*wgsl*/`
+// inland: blue ridges along the horizon, one behind another and paler with distance. Below them, the haze of the valley
+fn ridges(c0: vec3f, rd: vec3f) -> vec3f {
+  var c = c0; let hx = normalize(rd.xz + vec2f(1e-5, 0.)); let fc = fogc(rd); let sd = g.fogp.z;
+  for (var k = 0; k < 3; k++) { let f = f32(k);
+    let h = .095 - .030 * f + (.19 - .035 * f) * (fbm(vec3f(hx * (2.3 + f * 1.6), sd + f * 9.), 4) - .5) + .0035 * vn(vec3f(hx * (36. + 30. * f), f));
+    c = mix(c, mix(fc, vec3f(.030, .058, .080), .20 + .21 * f), ss(h + .003, h, rd.y)); }
+  return c;
+}
 fn clouds(rd: vec3f, sun: vec3f) -> vec4f {
   let q = rd.xz / (max(rd.y, 0.) + .11); let w = vec2f(g.cam.w * .0035, 0.); let sd = g.fogp.z;
   let d0 = fbm(vec3f(q * .5 + w, sd), 5);
@@ -215,13 +223,19 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   var alb = mix(vec3f(.040, .066, .022), vec3f(.080, .094, .032), sat(B.a * 1.3 - .15)) * (.75 + .5 * A.b);
   // (on a dry course the rough bleaches to straw)
   let dry = g.th.z; alb = mix(alb, vec3f(.118, .104, .048) * (.7 + .6 * B.a), dry * .6);
-  alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g);
+  alb *= mix(vec3f(1.), vec3f(.74, .92, .74), g.th.w);   // (deeper green in the mountains)
+  // (inland the ground map's second channel is not marsh: it says how far into a stream this is)
+  let inl = g.th.w; let sdw = mix(-9., (gm.g - .5) * 8., inl);
+  alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g * (1. - inl));
+  // inland: fallen leaves under the trees; gravel and wet stone along a stream
+  alb = mix(alb, mix(vec3f(.070, .046, .024), vec3f(.150, .086, .030), B.a) * (.7 + .6 * A.b), inl * ss(.3, .75, gm.r) * .8);
+  alb = mix(alb, mix(vec3f(.060, .058, .055), vec3f(.185, .175, .160), C.b), ss(-1.5, -.3, sdw + (B.b - .5) * .8));
   let sd = ss(.38, .62, gm.b + (B.b - .5) * .4 + (C.a - .5) * .2);
   let sandc = mix(vec3f(.33, .265, .185), vec3f(.47, .40, .29), sat(A.a * .6 + C.b * .7 - .1));
   alb = mix(alb, sandc, sd);
   // bare rock where the ground is too steep to hold soil: cliffs and crags, banded like the strata they are cut from
   let rock = ss(.80, .64, n0.y) * (1. - sd);
-  alb = mix(alb, mix(vec3f(.085, .082, .080), vec3f(.235, .220, .200), sat(.5 + .5 * sin(i.wp.y * 2.6 + A.b * 7.) * .7 + (B.b - .5))), rock);
+  alb = mix(alb, mix(vec3f(.085, .082, .080), vec3f(.235, .220, .200), sat(.5 + .5 * sin(i.wp.y * 2.6 + A.b * 7.) * .7 + (B.b - .5))) * mix(vec3f(1.), vec3f(.52, .50, .47), g.th.w), rock);   // (mountain rock is dark)
   alb *= mix(.7 + .6 * hgt, .8 + .4 * hgt, sd) * mix(1., .6 + .8 * F.b, fk);
   // mown turf: broad stripes on the apron and the tee, a fine cross cut on the green
   let HD = g.hole.zw; let ac = dot(p, vec2f(-HD.y, HD.x)); let al = dot(p, HD);
@@ -255,6 +269,28 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   c += E * pow(sat(dot(N, normalize(V + L))), 40.) * ndl * (.04 * sd + .7 * wet);
   var R = reflect(-V, N); R.y = abs(R.y) + .02;
   c = mix(c, skyc(normalize(R), L), wet * (.03 + .97 * pow(1. - ndv, 5.)) * .75);
+  // A mountain stream: water over its bed. It runs the way the ground falls, along the channel; the steeper the
+  // bed, the whiter the water, and over a ledge it is drawn falling down the face
+  if (sdw > -.4) {
+    let wk = ss(-.12, .22, sdw + (C.b - .5) * .35);
+    let tx = vec2f(1. / 512., 0.);
+    let gs = vec2f(textureSampleLevel(tM, sC, uv + tx.xy, 0.).g - textureSampleLevel(tM, sC, uv - tx.xy, 0.).g, textureSampleLevel(tM, sC, uv + tx.yx, 0.).g - textureSampleLevel(tM, sC, uv - tx.yx, 0.).g);
+    let nc = gs / max(length(gs), 1e-4) * ss(.002, .01, length(gs));
+    var dn = n0.xz; dn -= nc * dot(dn, nc);
+    let fl = dn / max(length(dn), 1e-3); let stp = length(n0.xz) / max(n0.y, .05); let fall = ss(.7, 1.6, stp);
+    let spd = 1.1 + 2.2 * min(stp, 2.5); let tt = g.cam.w * .5; let p1 = fract(tt); let p2 = fract(tt + .5); let lod = clamp(log2(dist * .06), 0., 5.);
+    let qa = p * .55; let adv = fl * spd * .9;
+    let wv = mix(textureSampleLevel(tD, sR, qa - adv * p1, lod), textureSampleLevel(tD, sR, qa - adv * p2 + .37, lod), abs(p1 * 2. - 1.));
+    let wf = textureSampleLevel(tD, sR, vec2f(dot(p, vec2f(-fl.y, fl.x)) * .9, i.wp.y * .2 + g.cam.w * .85), lod);
+    let foam = sat(max(fall * (.5 + .7 * wf.b), ss(.16, .7, stp) * ss(.42, .7, wv.b + stp * .2)) + ss(.66, .82, wv.a) * .22);
+    let Nw = normalize(n0 + vec3f(wv.r - .5, 0., wv.g - .5) * .7); let Fw = .02 + .98 * pow(1. - sat(dot(Nw, V)), 5.);
+    var Rw = reflect(-V, Nw); Rw.y = abs(Rw.y) + .02;
+    var wc = mix(c * vec3f(.50, .62, .56), skyc(normalize(Rw), L), Fw * .8) + E * pow(sat(dot(Nw, normalize(V + L))), 120.) * 2.;
+    wc = mix(wc, (E * (.3 + .7 * ndl) + amb(n0, 1.)) * vec3f(.60, .64, .66), foam);
+    c = mix(c, wc, wk);
+  }
+  // inland the land has no shore to end at: towards the edge of the map it is lost in the haze of the valley
+  c = mix(c, mix(fogc(-V), vec3f(.030, .058, .080), .5), inl * ss(198., 239., max(abs(p.x), abs(p.y))) * ss(1., 7., i.wp.y));   // (not the shore of a lake)
   return fin(fog(c, i.wp));
 }
 `;
@@ -379,8 +415,8 @@ fn leaf(p: vec2f, sd: f32, lim: f32, e: f32) -> vec2f {
 // the shape drawn on a card: coverage and a tone that varies across it. px = size of a pixel in pattern units
 fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   let x = abs(uv.x - .5) * 2.; let v = uv.y;
-  if (kind == 1u || kind == 6u || kind == 13u) {   // sprays of leaves: two overlapping layers
-    let n = select(6., 4., kind != 1u);
+  if (kind == 1u || kind == 6u || kind == 13u || kind == 14u) {   // sprays of leaves: two overlapping layers
+    let n = select(6., 4., kind != 1u && kind != 14u);
     let a = leaf(uv * n, r * 91. + 1., n - 1., px * n); let b = leaf(uv * n - .5, r * 57. + 2., n - 2., px * n);
     return vec2f(max(a.x, b.x), select(b.y, a.y, a.x >= b.x));
   } else if (kind == 7u) {     // palmetto fan: pleated leaflets spreading from the end of the stalk, split towards their tips
@@ -393,7 +429,7 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
     if (v < .5) { return vec2f(1., 0.); }
     let q = vec2f(uv.x - .5, (v - .75) * 2.) * 2.; let an = atan2(q.y, q.x);
     return vec2f(st(.62 + .34 * cos(an * 5. + r * 6.), length(q), px * 4.), 1. - .5 * length(q));
-  } else if (kind == 5u) {     // pine tuft: needles bursting from the twig end
+  } else if (kind == 5u || kind == 15u) {     // pine tuft: needles bursting from the twig end
     let q = uv * 2. - 1.; let rad = length(q); let a = atan2(q.y, q.x) / TAU * 46. + r * 5.;
     let id = floor(a); let f = abs(fract(a) - .5);
     let len = .55 + .45 * hs(id * 1.7 + r * 31.);
@@ -419,6 +455,13 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
     alb = mix(vec3f(.06, .11, .035), fc * (.6 + .4 * pt.y), step(.5, v)); tk = .7;
   }
   else if (kind == 5u) { alb = mix(vec3f(.030, .060, .026), vec3f(.070, .110, .038), pt.y); tk = .5; }
+  else if (kind == 15u) { alb = mix(vec3f(.020, .046, .028), vec3f(.050, .092, .046), pt.y); tk = .4; }   // hemlock: dark, blue-green
+  else if (kind == 14u) {      // a mountain hardwood in autumn: each tree its own colour, from green through gold and orange to red
+    let h = fract(sd * 5.3) + (i.rn - .5) * .16;
+    var lc = mix(vec3f(.050, .092, .024), vec3f(.330, .235, .030), ss(.24, .36, h));
+    lc = mix(lc, vec3f(.330, .120, .020), ss(.52, .64, h)); lc = mix(lc, vec3f(.215, .036, .020), ss(.78, .88, h));
+    alb = lc * (.55 + .6 * pt.y); tk = .95;
+  }
   else if (kind == 6u) { alb = mix(vec3f(.042, .074, .026), vec3f(.092, .125, .042), pt.y); }
   else if (kind == 13u) {      // gorse: dark and spiny, in yellow flower
     alb = mix(vec3f(.028, .056, .022), vec3f(.064, .100, .034), pt.y);
@@ -471,10 +514,11 @@ struct VO { @builtin(position) cp: vec4f, @location(0) rd: vec3f };
   c += sunc() * (ss(.99962, .99985, mu) * 12. + pow(mu, 900.) * .8 + pow(mu, 60.) * .1 + pow(mu, 8.) * .015) * (1. - .85 * cl.a);
   // the far shore across the marsh: a low line of trees, none out to sea
   let hx = normalize(rd.xz + vec2f(1e-5, 0.)); let an = atan2(hx.y, hx.x); let cs = vec2f(cos(an), sin(an));
-  let land = ss(-.15, .45, -hx.y);
+  let land = ss(-.15, .45, -hx.y) * (1. - g.th.w);
   let h1 = (.004 + .011 * fbm(vec3f(cs * 3.1, g.fogp.z + 3.), 3) + .0025 * vn(vec3f(cs * 120., 1.))) * land;
   let fc = fogc(rd);
   c = mix(c, mix(fc, vec3f(.05, .08, .07), .4), ss(h1 + .0012, h1, rd.y) * land);
+  if (g.th.w > .5) { c = ridges(c, rd); }
   // haze along the view, up to where the air clears
   var d = 4000.; if (rd.y > 1e-4) { d = min(d, max(FTOP - g.cam.y, 0.) / rd.y); }
   let T = exp(-ftau(g.cam.xyz, rd, d));
@@ -506,7 +550,12 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   ph = textureSampleLevel(tD, sR, q * .0045, 0.).a * 11.;
   let lv = lvl(ex, ph);
   // (past the edge of the map the sea only gets deeper)
-  let dep = lv - textureSampleLevel(tC, sC, q / 480. + .5, 0.).r + max(max(abs(q.x), abs(q.y)) - 236., 0.) * .2;
+  // (inland there is no sea: a lake that reaches the edge of the map runs on, and land does not)
+  let inl = g.th.w;
+  let ob = max(abs(q.x), abs(q.y));
+  var dep = lv - textureSampleLevel(tC, sC, q / 480. + .5, 0.).r + max(ob - 236., 0.) * .2 * (1. - inl);
+  // (g.lake: the middle of the hole's lake and how far it reaches, so that off the map it keeps its shape)
+  if (inl > .5) { dep = mix(dep, clamp((g.lake.z - distance(q, g.lake.xy)) * .2, -1., 6.), ss(231., 240., ob)); }
   if (dep <= 0.) { discard; }
   let wp = vec3f(q.x, lv, q.y);
   // ripples: the open sea is ruffled by the wind, sheltered water barely stirs
@@ -521,7 +570,9 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   let F = (.02 + .98 * pow(1. - sat(dot(N, V)), 5.)) * mix(.8, 1., ex);
   // what the water mirrors: sky and cloud, or the dark of the trees where the mirrored ray runs into them
   let cl = clouds(R, g.sun.xyz);
-  var rf = mix(skyc(R, g.sun.xyz), cl.rgb, cl.a * .85) * mix(vec3f(.62, .70, .80), vec3f(1.), ex);
+  var sk = mix(skyc(R, g.sun.xyz), cl.rgb, cl.a * .85);
+  if (inl > .5) { sk = ridges(sk, R); }      // a mountain lake mirrors the ridges
+  var rf = sk * mix(vec3f(.62, .70, .80), vec3f(1.), max(ex, inl * .7));
   var R0 = reflect(-V, vec3f(0., 1., 0.)); R0.y = abs(R0.y) + .02;
   let wall = ss(.25, .7, textureSampleLevel(tM, sC, (q + R0.xz * (7. / max(R0.y, .12))) / 480. + .5, 0.).r) * ss(.45, .12, R0.y) * (1. - ex);
   rf = mix(rf, vec3f(.030, .046, .028), wall * .2);
@@ -532,13 +583,15 @@ fn lvl(ex: f32, ph: f32) -> f32 { let t = g.cam.w; return ex * (.115 + .105 * si
   // the body of the water: clear green over the shallows, deep blue-green further out; brown in the creeks
   var body = mix(vec3f(.07, .24, .21), vec3f(.008, .05, .075), ss(0., 3.2, dep));
   body = mix(body, vec3f(.020, .050, .055), g.th.y * .65);   // a northern sea is grey-green
-  body = mix(mix(vec3f(.060, .070, .038), vec3f(.016, .028, .022), ss(0., 1.5, dep)), body, ex) * lit;
+  body = mix(mix(vec3f(.060, .070, .038), vec3f(.016, .028, .022), ss(0., 1.5, dep)), body, ex);
+  body = mix(body, mix(vec3f(.050, .135, .115), vec3f(.014, .070, .090), ss(0., 3.5, dep)), inl) * lit;   // clear and cold in the mountains
   let ab = 1. - exp(-dep * mix(2.6, 1.5, ex));
   // foam: a lace at the edge of the wash, and behind each breaker as it rolls in over the shoaling bottom
   let fb = fract(dep * .68 + t * .0875 + ph / TAU + .12);
   let lace = textureSample(tD, sR, q * .23 + vec2f(t * .013, 0.)).b;
   var fo = ss(0., .035, fb) * ss(.62, .03, fb) * ss(2.3, 1.3, dep) * ss(.02, .22, dep) * ss(.30, .62, lace + .5 * (1. - fb) - .25 * c3.b);
   fo = max(fo, ss(.085, .0, dep) * ss(.25, .6, lace + .3)) * ex;
+  fo = max(fo, inl * ss(-3.4, -.6, (gm.g - .5) * 8.) * ss(.2, .6, lace + .25) * ss(1.1, .25, dep));   // white water where a stream comes down into a pool
   var col = rf * F + body * (1. - F) * ab; var al = F + (1. - F) * ab;
   col = mix(col, vec3f(.80, .82, .84) * lit * .8, fo); al = max(al, fo);
   let ed = ss(0., .025, dep); col *= ed; al *= ed;

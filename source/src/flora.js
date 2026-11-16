@@ -56,8 +56,10 @@ function genPalmetto(H) {
 }
 
 // ---------------------------------------------------------------- pine: tall bare stem, a high crown of needle tufts
-function genPine(H) {
-  const r0 = H * rr(0.013, 0.017) + 0.05, cb = H * rr(0.55, 0.7), tubes = [], cards = [], perch = [];
+// P (for other conifers): cb = where the crown starts (share of the height), n = how many boughs, tap = how much
+// shorter they get towards the top, len = their length, droop = they hang instead of reaching up
+function genPine(H, P = {}) {
+  const r0 = H * rr(0.013, 0.017) + 0.05, cb = H * (P.cb || rr(0.55, 0.7)), tubes = [], cards = [], perch = [];
   const la = rnd() * TAU, lean = rr(0, 0.05) * H, wob = rr(0.2, 0.6), wp = rnd() * TAU;
   const axis = (y) => { const t = y / H; return [cos(la) * lean * t * t + sin(t * 4 + wp) * wob * t, y, sin(la) * lean * t * t + cos(t * 3 + wp) * wob * t]; };
   const rad = (y) => r0 * pow(max(1 - y / H, 0), 0.7) + 0.03, tp = [], fp = rnd() * TAU;
@@ -77,15 +79,15 @@ function genPine(H) {
     cards.push({ b: [p[0], p[1] - R * 0.75, p[2]], d: [0, 1, 0], s: d, len: 1.6 * R, wid: 2 * R, imp: ti % 3 ? 2 : 1, o: { nb, nk: 0.7, ao0: ao, ao1: ao, sw0: 0.6, sw1: 1 } });
     cards.push({ b: [p[0], p[1] - R * 0.75, p[2]], d: [0, 1, 0], s, len: 1.6 * R, wid: 2 * R, imp: 2, o: { nb, nk: 0.7, ao0: ao, ao1: ao, sw0: 0.6, sw1: 1 } });
   };
-  const nl = ri(7, 11);
+  const nl = P.n || ri(7, 11);
   let cr = 0;
   for (let i = 0; i < nl; i++) {
-    const t = (i + rnd()) / nl, y = mix(cb, H * 0.95, t), az = i * 2.4 + rr(-0.5, 0.5), len = rr(2.4, 5) * (1 - 0.55 * t) * H / 24, el = rr(0.05, 0.6), c = axis(y);
+    const t = (i + rnd()) / nl, y = mix(cb, H * 0.95, t), az = i * 2.4 + rr(-0.5, 0.5), len = (P.n ? rr(3.6, 5) : rr(2.4, 5)) * (1 - (P.tap || 0.55) * t) * (P.len || 1) * H / 24, el = P.droop ? rr(-0.3, 0.05) : rr(0.05, 0.6), c = axis(y);
     const d = [cos(az) * cos(el), sin(el), sin(az) * cos(el)], bp = [];
-    for (let k = 0; k <= 4; k++) { const u = k / 4; bp.push([c[0] + d[0] * len * u, c[1] + d[1] * len * u + 0.3 * len * u * u, c[2] + d[2] * len * u]); }
+    for (let k = 0; k <= 4; k++) { const u = k / 4; bp.push([c[0] + d[0] * len * u, c[1] + d[1] * len * u + (P.droop ? -0.12 : 0.3) * len * u * u, c[2] + d[2] * len * u]); }
     const br = max(0.05, rad(y) * 0.5);
     tubes.push({ pts: bp, lvl: 1, radf: (k) => br * (1 - k * 0.2), aux: () => 0.65 });
-    for (const u of [0.5, 0.75, 1]) { const k = u * 4, p = vlerp(bp[floor(k)], bp[min(4, floor(k) + 1)], k - floor(k)); tuft([p[0] + rr(-0.5, 0.5), p[1] + rr(0, 0.5), p[2] + rr(-0.5, 0.5)], rr(0.6, 1.0) * H / 24); }
+    for (const u of P.droop ? [0.28, 0.48, 0.66, 0.83, 1] : [0.5, 0.75, 1]) { const k = u * 4, p = vlerp(bp[floor(k)], bp[min(4, floor(k) + 1)], k - floor(k)); tuft([p[0] + rr(-0.5, 0.5), p[1] + rr(0, 0.5), p[2] + rr(-0.5, 0.5)], rr(0.6, 1.0) * (P.droop ? 1.5 : 1) * H / 24); }
     if (rnd() < 0.5) perch.push(bp[2]);
     cr = max(cr, len + 0.8);
   }
@@ -147,6 +149,7 @@ function genBroad(H, P) {
   if (wd !== 1) { for (const t of tubes) for (const p of t.pts) { p[0] *= wd; p[2] *= wd; } for (const c of cards) { c.b[0] *= wd; c.b[2] *= wd; } }
   return { tubes, cards, perch, r: r0, h: H, cr: (P.dead ? 1.5 : cr) * wd, cb: P.dead ? H : max(cbm, 2), trunk };
 }
+const MAPLE = { r0k: 0.021, trunk: [0.36, 0.5], spread: 0.78, levels: 3, leaf: 2.1, dens: 3.0, fill: 0.95, crook: 0.14 };   // a tall forest hardwood
 const OAK = { r0k: 0.034, trunk: [0.2, 0.28], spread: 1.0, levels: 3, leaf: 1.9, dens: 3.3, fill: 0.85, crook: 0.2, wide: 1.5 };
 const SNAG = { r0k: 0.022, trunk: [0.7, 0.9], spread: 0.95, levels: 2, crook: 0.25, dead: 1 };
 // a thorn tree, bent over by the wind off the sea; gorse, low and dense
@@ -252,6 +255,11 @@ function genLighthouse() {
   m.lathe([[3.3, -1.5, 0.6], [3.2, 0, 0.8], [2.75, 9, 1], [2.3, 19.4, 1], [3.0, 19.6, 1], [3.0, 20.2, 1], [1.75, 20.3, 1], [1.75, 22.4, 1], [2.1, 22.5, 1], [1.2, 23.6, 1], [0.15, 24.6, 1], [0, 24.7, 1]], 18);
   return { mesh: [m], r: 3.3, h: 25, cr: 3.5 };
 }
+// a boulder
+function genRock() {
+  const sd = rr(0, 90), sx = rr(0.8, 1.35), sy = rr(0.5, 0.9), sz = rr(0.8, 1.35);
+  return { mesh: [icosphere(2, (x, y, z) => { const k = 0.7 + 0.65 * fbm(x * 1.3 + sd, y * 1.3, z * 1.3, 3); return [x * k * sx, y * k * sy + 0.12, z * k * sz, mix(0.55, 1, sstep(-0.6, 0.5, y))]; })], r: 0.9, h: 1, cr: 1.1 };
+}
 function genMarker() { return { mesh: [icosphere(2, (x, y, z) => [x * 0.06, y * 0.06 + 0.05, z * 0.06, 1])], r: 0.06, h: 0.2, cr: 0.1 }; }
 
 // ---------------------------------------------------------------- the models, made once and shared by every hole
@@ -272,6 +280,9 @@ function makeModels() {
     log: () => reg(4, () => bake(genLog(), 6, 0, 'log', ML)),
     wall: () => reg(3, () => bake(genWall(), 5, 0, 'wall', ML)),
     light: () => [bake(genLighthouse(), 10, 0, 'light', ALL)],
+    maple: () => reg(5, (i) => bake(genBroad(mix(12, 18, (i + rnd()) / 5), MAPLE), 3, 14, 'maple', TL)),
+    hemlock: () => reg(3, (i) => bake(genPine(mix(12, 19, (i + rnd()) / 3), { cb: 0.13, n: 24, tap: 0.86, len: 1.1, droop: 1 }), 2, 15, 'hemlock', TL)),
+    rock: () => reg(4, () => bake(genRock(), 5, 0, 'rock', ML)),
     flag: () => [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: () => [bake(genMarker(), 9, 0, 'marker', ML)],
     // ground cover: one level of detail, drawn near the camera only
@@ -312,8 +323,11 @@ function growCoast(T, M) {
   const onGround = (x, z, k = 1) => { const dx = gh(x + 0.5, z) - gh(x - 0.5, z), dz = gh(x, z + 0.5) - gh(x, z - 0.5), l = hypot(dx * k, 1, dz * k); return qMul(qFromY(-dx * k / l, 1 / l, -dz * k / l), qAxis(0, 1, 0, rnd() * TAU)); };
   const sand = (x, z) => SANDF[fidx(x, z)], marsh = (x, z) => MARF[fidx(x, z)];
   // how far (x, z) is from the game: the line of play, the green and its bunkers, the tee, the apron
-  const gap = HO.trees.gap || 26;
-  const play = (x, z) => { let d = min(-sdGreen(x, z) - 13, -sdBunk(x, z) - 5, -sdMown(x, z) - 6, hypot(x - TEE[0], z - TEE[1]) - 13); for (let i = 1; i < AP.length; i++) d = min(d, sdSeg(x, z, AP[i - 1][0], AP[i - 1][1], AP[i][0], AP[i][1]) - gap); return d; };
+  const gap = HO.trees.gap || (HO.land ? 31 : 26);
+  // (in a forest, a wedge is also left clear on the sunward side of the tee and of the green, or they would lie in shade all day)
+  const sb = sunOf(HN)[0], sx = cos(sb), sz = sin(sb), sunny = (x, z, c, R) => { const dx = x - c[0], dz = z - c[1], l = hypot(dx, dz); return l - R * sstep(0.5, 0.88, (dx * sx + dz * sz) / (l + 1e-6)); };
+  const play = (x, z) => { let d = min(-sdGreen(x, z) - 13, -sdBunk(x, z) - 5, -sdMown(x, z) - 6, hypot(x - TEE[0], z - TEE[1]) - (HO.land ? 24 : 13));
+    if (HO.land) d = min(d, sunny(x, z, TEE, 62), sunny(x, z, GRN, 58)); for (let i = 1; i < AP.length; i++) d = min(d, sdSeg(x, z, AP[i - 1][0], AP[i - 1][1], AP[i][0], AP[i][1]) - gap); return d; };
   const cut = (x, z) => max(sdGreen(x, z) + 1.5, sdMown(x, z) + 0.4, sdBunk(x, z) + 0.9);   // > 0 on anything mown or raked
 
   const tree = (sp, x, z, sc) => {
@@ -337,6 +351,37 @@ function growCoast(T, M) {
     for (let i = 0; i < 3; i++) { const f = rr(11, 16), s = (i - 1) * rr(7, 10); spec.push([TH.spec, TEE[0] - TDX * f - TDZ * s, TEE[1] - TDZ * f + TDX * s, rr(0.85, 1.1)]); } }
   }
   for (const [sp, x, z, sc] of spec) if (gh(x, z) > 0.9 && cut(x, z) < -2) tree(sp, x, z, sc);
+  if (HO.land) {
+    // --- a mountain forest: hardwoods in their autumn colours, dark hemlock in groves and along the water, with
+    // clearings; none where the hole is played, on bare rock or in a stream
+    const G = 6.2, n = floor(234 / G);
+    for (let gz = -n; gz < n; gz++) for (let gx = -n; gx < n; gx++) {
+      const x = (gx + rnd()) * G, z = (gz + rnd()) * G, h = gh(x, z);
+      if (h < 0.7 || play(x, z) < 0 || strm(x, z) > -2.4 || flat(x, z) < 0.66 || (HO.trees.top && h > HO.trees.top - 9 * rnd())) continue;   // (top: no trees above this height)
+      const open = sstep(0.32, 0.48, fbm2(x * 0.011 + 4, z * 0.011, 3, 20));
+      if (rnd() > min(0.62 * HO.trees.k * (0.2 + 0.8 * open), 0.95)) continue;
+      const byWater = sstep(20, 5, wdist(x, z)), grove = sstep(0.56, 0.7, fbm2(x * 0.016 + 9, z * 0.016, 2, 21));
+      tree(rnd() < max(0.55 * byWater, 0.8 * grove) ? 'hemlock' : pk(TH.mix.up, rnd()), x, z, rr(0.8, 1.25));
+    }
+    // laurel: thickets along the streams and at the edge of the woods
+    rseed(32);
+    for (let i = 0; i < 3000; i++) {
+      const x = rr(-230, 230), z = rr(-230, 230), h = gh(x, z), pl = play(x, z);
+      if (h < 0.7 || pl < -9 || cut(x, z) > -3 || strm(x, z) > -1.6 || flat(x, z) < 0.6) continue;
+      if (rnd() > max(0.7 * sstep(16, 4, wdist(x, z)), 0.4 * sstep(16, 0, pl) * sstep(0.45, 0.6, fbm2(x * 0.03, z * 0.03, 2, 23))) * (HO.trees.scrub || 1)) continue;
+      const m = pick(M[TH.scrub]), sc = rr(0.8, 1.4);
+      if (crowded(x, z, 0.8)) continue;
+      claim(x, z, 0.7);
+      big.push(inst(m, x, h - 0.05, z, sc, upright(0.1))); splat(x, z, MODELS[m].cr * sc, 0.35);
+    }
+    // boulders: in and beside the streams, most where the water falls
+    rseed(33);
+    const rock = (x, z, sc) => { if (cut(x, z) > -2 || crowded(x, z, sc * 0.6)) return; claim(x, z, sc * 0.6); big.push(inst(pick(M.rock), x, gh(x, z) - 0.15 * sc, z, sc, qAxis(0, 1, 0, rnd() * TAU))); if (sc > 0.7) coll.push(x, z, sc * 0.8); };
+    for (const P of T.streams) for (let i = 1; i < P.length; i++) {
+      const p = P[i], fall = sstep(0.25, 1.2, (P[i - 1][3] - p[3]) / 2.5);
+      for (let k = 0; k < 3; k++) if (rnd() < 0.2 + 0.5 * fall) { const a = rnd() * TAU, d = p[2] * rr(0.7, 2.4); rock(p[0] + cos(a) * d, p[1] + sin(a) * d, rr(0.35, 1.0) * (1 + fall)); }
+    }
+  } else {
   // maritime forest: a jittered grid thinned by a density field. Live oak, palmetto and pine on the upland, palmetto
   // and wax myrtle towards the dunes, none where the hole is played
   const G = 4;
@@ -376,6 +421,7 @@ function growCoast(T, M) {
     for (let t = -hl; t <= hl; t += 0.45) coll.push(x + d[0] * t, z + d[2] * t, md.r * 0.8 + 0.2);
     claim(x, z, 1.2);
   }
+  }
   // the flagstick in the cup, its flag turned downwind, and two markers on the tee
   big.push(inst(M.flag[0], PIN[0], gh(PIN[0], PIN[1]), PIN[1], 1, qAxis(0, 1, 0, atan2(-HO.wind[1], HO.wind[0]))));
   for (const s of [-1, 1]) { const x = TEE[0] + TDX * 1.2 - TDZ * 2.3 * s, z = TEE[1] + TDZ * 1.2 + TDX * 2.3 * s; big.push(inst(M.marker[0], x, gh(x, z), z, 1, [0, 0, 0, 1])); }
@@ -408,6 +454,8 @@ function growCoast(T, M) {
     const x = (gx + rnd()) * 0.46, z = (gz + rnd()) * 0.46, h = gh(x, z);
     if (h < 0.9) continue;
     const c = cut(x, z); if (c > 0) continue;
+    // (inland, where all the map is land: little grows under the trees, and far from the hole it is left thin)
+    if (HO.land && (cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)] > 0.4 || strm(x, z) > -0.4 || (c < -45 && rnd() < 0.75) || flat(x, z) < 0.74)) continue;
     const sd = sand(x, z), mr = marsh(x, z);
     if (sd > 0.55 || mr > 0.5) continue;
     if (rnd() > 0.8 * (1 - sd) * (0.6 + 0.4 * sstep(0.35, 0.6, fbm2(x * 0.06, z * 0.06, 2, 26))) || !thin()) continue;
@@ -425,6 +473,7 @@ function growCoast(T, M) {
   for (let gz = -160; gz < 110; gz++) for (let gx = -220; gx < 220; gx++) { // flowers behind the dunes and through the rough
     const x = (gx + rnd()) * 1.0, z = (gz + rnd()) * 1.0, h = gh(x, z);
     if (h < 1.3 || cut(x, z) > -1 || marsh(x, z) > 0.3) continue;
+    if (HO.land && (flat(x, z) < 0.74 || strm(x, z) > -0.5)) continue;
     if (rnd() < 0.2 * sstep(0.52, 0.68, fbm2(x * 0.09, z * 0.09, 2, 28)) * sstep(40, 70, zone(x, z).dO) && thin()) put(pick(M.flower), x, h, z, rr(0.8, 1.3), onGround(x, z, 0.5), 50);
   }
 
@@ -436,7 +485,7 @@ function growCoast(T, M) {
   }
   // ground map: r canopy cover, g marsh, b natural sand, a how open the water is to the sea
   const gm = new Uint8Array(512 * 512 * 4);
-  for (let i = 0; i < 512 * 512; i++) { gm[i * 4] = cover[i] * 255; gm[i * 4 + 1] = MARF[i] * 255; gm[i * 4 + 2] = SANDF[i] * 255; gm[i * 4 + 3] = EXPF[i] * 255; }
+  for (let i = 0; i < 512 * 512; i++) { gm[i * 4] = cover[i] * 255; gm[i * 4 + 1] = HO.land ? clamp(0.5 + STRF[i] / 8, 0, 1) * 255 : MARF[i] * 255;   /* (inland: how far into a stream) */ gm[i * 4 + 2] = SANDF[i] * 255; gm[i * 4 + 3] = EXPF[i] * 255; }
 
   // --- pack: big things sorted by model, ground cover by model and culling cell
   big.sort((a, b) => a[12] - b[12]);

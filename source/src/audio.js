@@ -68,9 +68,17 @@ function mkSound(ac) {
     const x = F[CX], z = F[CZ], high = clamp((F[CY] - max(gh(x, z), 0) - 6) / 50, 0, 1);
     windLo.gain.setTargetAtTime(0.05 + 0.09 * F[GUST] + 0.1 * high, t, 0.8); windHi.gain.setTargetAtTime((0.008 + 0.03 * F[GUST] * F[GUST]) * (1 + high), t, 0.8);
     // the sea: how far off the beach is, and on which side. Each wave swells, breaks and hisses away
+    if (HO.land) {
+      // inland there is no sea. The same two sounds make running water: the nearer and the steeper the stream, the louder
+      let near = 0, px = 0;
+      for (const f of T.falls) { const dx = f[0] - x, dz = f[1] - z, d = hypot(dx, dz, F[CY] - f[3]), k = f[2] / (1 + pow(d / 16, 2)); if (k > near) { near = k; px = clamp((dx * cos(F[YAW]) + dz * sin(F[YAW])) / (d + 1), -1, 1); } }
+      surfPan.pan.setTargetAtTime(px * 0.7, t, 0.3);
+      roar.gain.setTargetAtTime(min(near, 1.6) * 0.11, t, 0.4); wash.gain.setTargetAtTime(min(near, 1.6) * 0.035, t, 0.4);
+    } else {
     const ds = max(T.zs(clamp(x, -215, 215)) - z, 0), near = 0.22 + 0.78 / (1 + pow(ds / 55, 2)), w = sin(F[TIME] * 0.55 + 1.2);
     surfPan.pan.setTargetAtTime(ds > 6 ? clamp(sin(F[YAW]), -1, 1) * 0.6 : 0, t, 0.3);
     roar.gain.setTargetAtTime(near * (0.16 + 0.06 * w), t, 0.4); wash.gain.setTargetAtTime(near * near * 0.05 * pow(max(w, 0), 2.5), t, 0.25);
+    }
     // crickets where the marsh is near
     const mar = MARF[fidx(x, z)] > 0.3 || MARF[fidx(x, z - 25)] > 0.3 ? 1 : 0.3;
     crick.gain.setTargetAtTime(0.009 * mar * (1 - high) * TH.crickets, t, 1);
@@ -80,6 +88,11 @@ function mkSound(ac) {
       tC = tt + 0.25 + Math.random() * 0.9;
     }
     // a gull calls from where one is flying: a few falling cries
+    if (t > tG && HO.land) {   // (inland: the one long falling cry of a hawk, now and then)
+      const i = (Math.random() * 4 | 0) * 8, f = 2500 + Math.random() * 300;
+      place(BIRDS.I[i], BIRDS.I[i + 2], 140); play(cry, t, f, f * 0.62, 0.9, 0.035 * PL[1] + 0.004, 0.05, PL[0]);
+      tG = t + 18 + Math.random() * 40;
+    }
     if (t > tG) {
       const i = (Math.random() * 6 | 0) * 8, n = 2 + (Math.random() * 4 | 0), f = 1500 + Math.random() * 500; let tt = t;
       place(BIRDS.I[i], BIRDS.I[i + 2], 70);

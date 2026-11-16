@@ -11,6 +11,7 @@ const HGT = new Float32Array(GN * GN);  // ground height
 const WDS = new Float32Array(GN * GN);  // distance to the water's edge in metres (0 in the water), at most 30
 const FM = 512;                         // field maps over the world: natural sand, marsh, how open to the sea
 const SANDF = new Float32Array(FM * FM), MARF = new Float32Array(FM * FM), EXPF = new Float32Array(FM * FM);
+const STRF = new Float32Array(FM * FM); // inland: metres into the water of a stream (> 0 in it), at most 4 either way
 
 // ground height at (x, z): no allocation, safe in the frame loop
 const gh = (x, z) => {
@@ -25,6 +26,13 @@ const fidx = (x, z) => clamp(((x + HW) / (2 * HW) * FM) | 0, 0, FM - 1) + FM * c
 // depth of the water standing over the ground at (x, z); <= 0 on dry land
 const wdepth = (x, z) => SEA - gh(x, z);
 const wdist = (x, z) => WDS[gidx(x, z)];
+// metres into the water of a mountain stream (> 0 in it)
+const strm = (x, z) => {
+  const fx = clamp((x + HW) / (2 * HW) * FM - 0.5, 0, FM - 1.001), fz = clamp((z + HW) / (2 * HW) * FM - 0.5, 0, FM - 1.001), ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz, i = ix + FM * iz;
+  return mix(mix(STRF[i], STRF[i + 1], u), mix(STRF[i + FM], STRF[i + FM + 1], u), v);
+};
+// is the ground at (x, z), g high, under water: below the level of the sea and the lakes, or in a stream
+const wetAt = (x, z, g) => g < SEA - 0.03 || (HO.land > 0 && strm(x, z) > 0.2);
 // steepness: 1 on flat ground, less on slopes
 const flat = (x, z) => { const dx = gh(x + 0.8, z) - gh(x - 0.8, z), dz = gh(x, z + 0.8) - gh(x, z - 0.8); return 1.6 / hypot(dx, 1.6, dz); };
 
@@ -36,7 +44,7 @@ function setHole(n) {
   HN = n; const h = HOLES[n];
   // (what the hole says, over what its course says, over the defaults)
   const d = TH.def;
-  HO = { ...HDEF, ...d, ...h, shore: { ...HDEF.shore, ...d.shore, ...h.shore }, dune: { ...HDEF.dune, ...d.dune, ...h.dune }, trees: { ...HDEF.trees, ...d.trees, ...h.trees } };
+  HO = { ...HDEF, ...d, ...h, shore: { ...HDEF.shore, ...d.shore, ...h.shore }, dune: { ...HDEF.dune, ...d.dune, ...h.dune }, trees: { ...HDEF.trees, ...d.trees, ...h.trees }, mt: { ...HDEF.mt, ...d.mt, ...h.mt } };
   PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = HO.pin;
   HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]); HDX = (GRN[0] - TEE[0]) / HLEN; HDZ = (GRN[1] - TEE[1]) / HLEN;
   AP = [TEE, ...(PAR > 3 ? HO.fair : []), GRN];
@@ -78,7 +86,7 @@ const greenH = (x, z) => {
 // what a ball lies on: 0 rough, 1 fairway or tee, 2 fringe, 3 green, 4 bunker, 5 sand, 6 marsh, 7 water
 const LIES = ['Rough', 'Fairway', 'Fringe', 'Green', 'Bunker', 'Sand', 'Marsh', 'Water'];
 const surfAt = (x, z) => {
-  if (gh(x, z) < SEA - 0.03) return 7;
+  if (wetAt(x, z, gh(x, z))) return 7;
   if (sdBunk(x, z) > 0) return 4;
   const g = sdGreen(x, z); if (g > 0) return 3; if (g > -1.3) return 2;
   if (sdMown(x, z) > 0) return 1;
@@ -96,7 +104,7 @@ function genTerrain(coarse) {
   // where (x, z) lies on the island: dO / dR = metres inland from the ocean / river shore, io / im = 0 on the beach /
   // in the marsh rising to 1 on the upland, up = the height of the upland there, h = ground height before the hole
   const Z = { dO: 0, dR: 0, io: 0, im: 0, h: 0, dune: 0, up: 0 }, cov = HO.coves.length > 0;
-  const zone = (x, z) => {
+  const zoneSea = (x, z) => {
     const xe = (S.xe + 16 * (fbm2(z * 0.01 + 5, 1.5, 2, 2) - 0.5) - abs(x)) * S.ek;
     // metres inland from the ocean shore: straight across, or where a cove bends the shore, to its nearest point
     let ds = zs(x) - z;
@@ -122,6 +130,43 @@ function genTerrain(coarse) {
     Z.h = mix(bh, mix(marsh, up, im), io) + dune * sstep(-5, 30, dR);
     return Z;
   };
+  // ---- Inland (a mountainside, or any course away from the sea). The land is a tilted plane with ridges and hollows
+  // of noise on it. Along the line of play it gives way to the heights the hole asks for (the tee, each turn of the
+  // fairway, the green), as a hole is benched into a slope. Cliffs step it, lakes are let into it (level 0 is the
+  // hole's lowest water), and round the edge of the map it climbs to a rim of ridges, except where a view is left
+  // open: there it falls away.
+  const inland = HO.land > 0, M = HO.mt, APH = AP.map((p, i) => (i === 0 ? TEE[2] : i === AP.length - 1 ? HO.green.h : p[3]));
+  for (let i = 1; i < AP.length - 1; i++) if (APH[i] === undefined) { let j = i + 1; while (APH[j] === undefined) j++; APH[i] = mix(APH[i - 1], APH[j], (APL[i] - APL[i - 1]) / (APL[j] - APL[i - 1])); }
+  const gaps = HO.streams.map((s) => atan2(s[s.length - 1], s[s.length - 2]));   // the bearings streams leave the map on
+  const zoneIn = (x, z) => {
+    const n1 = fbm2(x * M.f + 3.1, z * M.f + 7.7, 4, 61) - 0.5, n2 = fbm2(x * M.f * 3.3 + 1.3, z * M.f * 3.3, 3, 62) - 0.5;
+    let h = M.h0 + M.gx * x + M.gz * z + M.amp * 2 * n1 + M.amp * 0.9 * n2 + 0.8 * (fbm2(x * 0.05, z * 0.05, 3, 63) - 0.5);
+    for (const d of M.dome) h += d[3] * exp(-(pow(x - d[0], 2) + pow(z - d[1], 2)) / (d[2] * d[2]));
+    let best = 1e9, hc = APH[0];
+    for (let i = 1; i < AP.length; i++) { const a = AP[i - 1], b = AP[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; hc = mix(APH[i - 1], APH[i], t); } }
+    h = mix(h, hc + M.amp * 0.3 * n2, M.cor * sstep(M.cw[1], M.cw[0], best + 10 * (fbm2(x * 0.02, z * 0.02, 2, 67) - 0.5)));
+    h += M.wall * min(max(best - 22, 0), 150);
+    h = -smin(-h, -M.floor, 3);
+    // the rim: ridges of uneven height that start nearer or further in; gaps where a view is open or a stream leaves
+    const r = mix(hypot(x, z), pow(pow(x, 4) + pow(z, 4), 0.25), 0.5) + 60 * (fbm2(x * 0.006 + 20, z * 0.006, 3, 70) - 0.5), an = atan2(z, x), e = pow(sstep(M.rim0, 245, r), 1.6); let op = 0, gap = 0;
+    for (const o of M.open) { let da = abs(an - o[0]); da = min(da, TAU - da); op = max(op, sstep(o[1], o[1] * 0.6, da)); }
+    for (const a of gaps) { let da = abs(an - a); da = min(da, TAU - da); gap = max(gap, sstep(0.3, 0.1, da)); }
+    h += e * (M.rim * (0.4 + 1.2 * fbm2(x * 0.009 + 11, z * 0.009, 3, 65)) * (1 - max(op, gap)) * sstep(24, 95, best) - M.drop * op * sstep(10, 60, best));   // (and it keeps clear of the hole)
+    for (const b of HO.basins) { const d = hypot(x - b[0], z - b[1]) - b[2] + 14 * (fbm2(x * 0.012 + 5, z * 0.012, 3, 64) - 0.5); h = smin(h, d > 0 ? 0.25 + d * b[3] * (0.7 + 0.6 * fbm2(x * 0.02, z * 0.02 + 4, 2, 68)) : max(-6, 0.25 + d * 0.2), 2.5); }
+    for (const L of HO.ledges) { const c = cos(L[2]), s = sin(L[2]), t = (z - L[1]) * c - (x - L[0]) * s, n = (x - L[0]) * c + (z - L[1]) * s + 2.5 * (fbm2(x * 0.06, z * 0.06, 2, 66) - 0.5) + 16 * (fbm2(x * 0.017 + 7, z * 0.017, 2, 71) - 0.5); h -= L[3] * (0.6 + 0.8 * fbm2(t * 0.025 + L[0], 1.7, 2, 72)) * (sstep(-1.3, 1.3, n) - (L[6] ? 0 : 0.5)) * sstep(L[4], L[4] * 0.55, abs(t)) * exp(-(L[6] ? max(n, 0) : abs(n)) / (L[5] || 45)); }   // (a seventh number: the top stays where it was and only the foot is let down)
+    Z.dO = 300; Z.dR = 300; Z.io = 1; Z.im = 1; Z.dune = 0; Z.up = hc; Z.h = h;
+    return Z;
+  };
+  const zone = inland ? zoneIn : zoneSea;
+  // --- mountain streams: each a line of points from its head to its foot [x, z, half width of the water, height of its bed]
+  const streams = [], crom = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (const s of HO.streams) {
+    const C = [], P = []; for (let i = 1; i < s.length; i += 2) C.push([s[i], s[i + 1]]);
+    for (let i = 0; i < C.length - 1; i++) { const a = C[max(i - 1, 0)], b = C[i], c = C[i + 1], d = C[min(i + 2, C.length - 1)], n = max(2, round(hypot(c[0] - b[0], c[1] - b[1]) / 2.5));
+      for (let k = 0; k < n + (i === C.length - 2 ? 1 : 0); k++) { const t = k / n, x = crom(a[0], b[0], c[0], d[0], t), z = crom(a[1], b[1], c[1], d[1], t); P.push([x, z, s[0] * (0.75 + 0.5 * fbm2(x * 0.11, z * 0.11, 2, 69)), 0]); } }
+    streams.push(P);
+  }
+  const strmA = (x, z) => { let d = -4; for (const P of streams) for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; if (abs(x - a[0]) > 9 || abs(z - a[1]) > 9) continue; d = max(d, a[2] - sdSeg(x, z, a[0], a[1], b[0], b[1])); } return d; };
   // --- sandy waste: low hummocks. Mounds are extra dunes, hollows are scooped out of the sand
   const waste = (x, z) => { let w = 0; for (const a of HO.waste) w = max(w, sstep(-3, 2, a[4] + 10 * (fbm2(x * 0.06, z * 0.06, 2, 15) - 0.5) - sdSeg(x, z, a[0], a[1], a[2], a[3]))); return w * sstep(1.0, 1.3, lagQ(x, z)); };
   const mound = (x, z) => { let w = 0; for (const m of HO.mounds) w = max(w, sstep(m[2] * 1.15, m[2] * 0.3, hypot(x - m[0], z - m[1]))); return w; };
@@ -161,25 +206,42 @@ function genTerrain(coarse) {
     }
   }
 
+  // --- streams: the bed always runs downhill (through a rise it cuts a ravine), with banks to either side
+  if (streams.length) {
+    const hg = (x, z) => { const fx = clamp((x + HW) / gs, 0, N - 1.001), fz = clamp((z + HW) / gs, 0, N - 1.001), ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz, i = ix + N * iz; return mix(mix(HG[i], HG[i + 1], u), mix(HG[i + N], HG[i + N + 1], u), v); };
+    for (const P of streams) { let bed = 1e9; for (const p of P) { bed = min(bed - 0.02, hg(p[0], p[1]) - 0.55); p[3] = bed; } }
+    for (const P of streams) for (let i = 0; i < P.length - 1; i++) {
+      const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], BAND = 14;
+      const k0 = max(0, floor((min(ax, bx) - BAND + HW) / gs)), k1 = min(N - 1, floor((max(ax, bx) + BAND + HW) / gs) + 1);
+      const j0 = max(0, floor((min(az, bz) - BAND + HW) / gs)), j1 = min(N - 1, floor((max(az, bz) + BAND + HW) / gs) + 1);
+      for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
+        const x = k * gs - HW, z = j * gs - HW, o = k + N * j, dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+        const d = hypot(x - ax - dx * t, z - az - dz * t), w = mix(P[i][2], P[i + 1][2], t), b = mix(P[i][3], P[i + 1][3], t);
+        if (HG[o] > b) HG[o] = mix(HG[o], b, sstep(w + 1.3 + min(HG[o] - b, 7) * 1.25, w * 0.75, d));
+      }
+    }
+  }
+
   // --- the lagoons, the tee, the green and its bunkers
-  const tH = TEE[2], tR = 9 + max(tH - 2.4, 0) * 4.4;
+  const tH = TEE[2], tR = inland ? min(12 + abs(tH - zone(TEE[0], TEE[1]).h) * 2.4, 17) : 9 + max(tH - 2.4, 0) * 4.4, tF = inland ? 5.5 : 7;
   eachPt((x, z, o) => {
     let h = HG[o];
     if (HO.lag.length) { const q = lagQ(x, z) + 0.3 * (fbm2(x * 0.05, z * 0.05, 2, 17) - 0.5); if (q < 1.6) h = mix(h, min(h, q < 1 ? -1.7 * pow(1 - q * q, 0.7) - 0.06 : (q - 1) * 1.3 - 0.06), sstep(1.6, 0.95, q)); }
     // the tee: the flattened top of a dune
     const dt = hypot(x - TEE[0], z - TEE[1]);
-    if (dt < tR + 10) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, tH, sstep(tR, 7, dn) * (1 - 0.35 * sstep(7, tR, dn))); const s = sdTee(x, z); if (s > -1.5) h = mix(h, tH, sstep(-1.5, 0, s)); }
+    if (dt < tR + 10) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, tH, sstep(tR, tF, dn) * (1 - 0.35 * sstep(tF, tR, dn))); const s = sdTee(x, z); if (s > -1.5) h = mix(h, tH, sstep(-1.5, 0, s)); }
     // the green is a plateau with shoulders; bunkers are scooped out, with a lip
     const g = sdGreen(x, z); if (g > -11) h = mix(h, greenH(x, z), sstep(-11, 0.8, g));
     const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - HO.bunkD * sstep(-0.4, 2.8, b);
     // beyond the island the sea bed falls away, so the edge of the world lies in deep water
-    const e = max(abs(x), abs(z)) - 220; if (e > 0) h = min(h, mix(h, -7, sstep(0, 16, e)));
+    const e = max(abs(x), abs(z)) - 220; if (e > 0 && !inland) h = min(h, mix(h, -7, sstep(0, 16, e)));
     HG[o] = h;
   });
   };
   // natural cover at (x, z) where the ground stands h high, into NAT: sand, marsh, how open to the sea
   const NAT = new Float32Array(3);
   const nat = (x, z, h) => {
+    if (inland) { NAT[0] = max(waste(x, z), mound(x, z)); NAT[1] = 0; NAT[2] = 0; return zone(x, z); }
     const zo = zone(x, z), wa = max(waste(x, z), mound(x, z)), ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
     const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
     const sd = max(S.cliff ? 0 : 1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);
@@ -187,11 +249,17 @@ function genTerrain(coarse) {
     NAT[0] = sd * (1 - mar); NAT[1] = mar; NAT[2] = max(sstep(30, 5, zo.dO), sstep(-12, -55, zo.dR));
     return zo;
   };
-  if (coarse) { const N = 193, gs = 2.5, MH = new Float32Array(N * N); fill(MH, N, gs); return { MH, N, gs, zone, nat, NAT, zs, zn, creeks }; }
+  if (coarse) { const N = 193, gs = 2.5, MH = new Float32Array(N * N); fill(MH, N, gs); return { MH, N, gs, zone, nat, NAT, zs, zn, creeks, streams, strmA }; }
   fill(HGT, GN, GS);
 
+  // where running water can be heard: [x, z, how loud, height], louder the steeper the bed falls
+  const falls = [];
+  for (const P of streams) for (let i = 2; i < P.length; i += 2) { const p = P[i]; falls.push([p[0], p[1], 0.3 + min((P[i - 2][3] - p[3]) / 5, 1.3), p[3]]); }
   // --- distance to the water's edge (two chamfer passes over the grid)
-  for (let o = 0; o < GN * GN; o++) WDS[o] = HGT[o] < SEA + 0.02 ? 0 : 1e9;
+  // (and, first, how far into a stream each place is)
+  STRF.fill(-4);
+  if (streams.length) for (let j = 0, o = 0; j < FM; j++) for (let k = 0; k < FM; k++, o++) STRF[o] = strmA((k + 0.5) / FM * 2 * HW - HW, (j + 0.5) / FM * 2 * HW - HW);
+  for (let j = 0, o = 0; j < GN; j++) for (let k = 0; k < GN; k++, o++) WDS[o] = HGT[o] < SEA + 0.02 || (streams.length && strm(k * GS - HW, j * GS - HW) > 0.2) ? 0 : 1e9;
   const D1 = GS, D2 = GS * 1.4142;
   for (let j = 0; j < GN; j++) for (let k = 0; k < GN; k++) { const o = k + GN * j; let d = WDS[o];
     if (k > 0) d = min(d, WDS[o - 1] + D1); if (j > 0) { d = min(d, WDS[o - GN] + D1); if (k > 0) d = min(d, WDS[o - GN - 1] + D2); if (k < GN - 1) d = min(d, WDS[o - GN + 1] + D2); } WDS[o] = d; }
@@ -233,5 +301,5 @@ function genTerrain(coarse) {
       else { ib[n++] = a; ib[n++] = d; ib[n++] = b; ib[n++] = b; ib[n++] = d; ib[n++] = e; }
     }
   }
-  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks };
+  return { vb, ib, lo, hi, quads: Q * Q, cm, zone, zs, zn, waste, creeks, streams, strmA, falls };
 }

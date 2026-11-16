@@ -55,7 +55,7 @@ const tCourse = tex(1024, 1024, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST)
 // uniforms (floats): 0 view-projection, 16 shadow matrix, 32 camera + time, 36 right, 40 up, 44 forward (w: tan half
 // fov x, y, near), 48 sun, 52 resolution, 56 exposure / shafts / detail / warmth of the light, 60 mist level / density / sky seed, 64 wind,
 // 68 the cup (x, z) and the way the hole runs, 72 the ball, 76 the course's weather
-const UBN = 80, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
+const UBN = 84, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
 const ubo = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
 const VF = SS.VERTEX | SS.FRAGMENT;
@@ -174,9 +174,9 @@ const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 
 // builds hole n: the land, the plants, the light and its baked shadows
 async function buildHole(n) {
   setHole(n);
-  await say(`Raising the dunes of the ${ORD[n]}…`, 0.45, 1200);
+  await say(`${TH.say ? TH.say[0] : 'Raising the dunes'} of the ${ORD[n]}…`, 0.45, 1200);
   T = genTerrain();
-  await say('Planting sea oats and palmettos…', 0.8, 1800);
+  await say(`${TH.say ? TH.say[1] : 'Planting sea oats and palmettos'}…`, 0.8, 1800);
   for (const g of Wd ? Wd.groups : []) g.buf.destroy();
   Wd = growCoast(T, MDL);
   await say('Letting the evening light in…', 0.95, 700);
@@ -187,7 +187,9 @@ async function buildHole(n) {
   {
     const L = SUN, nn = hypot(L[0], L[2]), lr = [L[2] / nn, 0, -L[0] / nn];
     const lu = [L[1] * lr[2] - L[2] * lr[1], L[2] * lr[0] - L[0] * lr[2], L[0] * lr[1] - L[1] * lr[0]];
-    const R = 258, se = sin(SUNEL), ce = cos(SUNEL), u0 = -4 * ce - R * se, u1 = 40 * ce + R * se, c2 = (u0 + u1) / 2, R2 = (u1 - u0) / 2, d0 = -R * ce - 4 * se - 2, d1 = R * ce + 40 * se + 2, m = UBS;
+    // (inland the top of the box is above the trees on the highest ground)
+    let YT = 40; if (HO.land) { YT = 0; for (const v of T.hi) YT = max(YT, v); YT += 28; }
+    const R = 258, se = sin(SUNEL), ce = cos(SUNEL), u0 = -4 * ce - R * se, u1 = YT * ce + R * se, c2 = (u0 + u1) / 2, R2 = (u1 - u0) / 2, d0 = -R * ce - 4 * se - 2, d1 = R * ce + YT * se + 2, m = UBS;
     m[0] = lr[0] / R; m[4] = 0; m[8] = lr[2] / R; m[12] = 0;
     m[1] = lu[0] / R2; m[5] = lu[1] / R2; m[9] = lu[2] / R2; m[13] = -c2 / R2;
     m[2] = -L[0] / (d1 - d0); m[6] = -L[1] / (d1 - d0); m[10] = -L[2] / (d1 - d0); m[14] = d1 / (d1 - d0);
@@ -199,6 +201,7 @@ async function buildHole(n) {
     UB[60] = SEA + 0.6; UB[61] = 1; UB[62] = ihash(1, 2, 3) * 60;
     UB[68] = PIN[0]; UB[69] = PIN[1]; UB[70] = HDX; UB[71] = HDZ; UB[73] = -100;
     for (let i = 0; i < 4; i++) UB[76 + i] = UBS[76 + i] = TH.th[i];
+    { const b = HO.basins[0]; UB[80] = UBS[80] = b ? b[0] : 0; UB[81] = UBS[81] = b ? b[1] : 0; UB[82] = UBS[82] = b ? b[2] : -1e4; }   // the lake, if the hole has one
     UBS[58] = 1;
     Q.writeBuffer(uboS, 0, UBS);
   }
@@ -320,7 +323,25 @@ function setPoses() {
   // 2: behind the green, looking over it to the sea and the sun (from the fairway side where that would be in the water)
   { let x = GRN[0] - SUN[0] * 21 - 3, z = GRN[1] - SUN[2] * 21 - 5; if (gh(x, z) < 0.6) { x = GRN[0] - HDX * 22; z = GRN[1] - HDZ * 22; }
     if (gh(x, z) < 0.6) { x = GRN[0]; z = GRN[1] - 8; }
-    stand(x, z, x + (GRN[0] - x) * 2.5, gy - 1.1, z + (GRN[1] - z) * 2.5, 0.5); }
+    stand(x, z, x + (GRN[0] - x) * 2.5, gy - 1.1, z + (GRN[1] - z) * 2.5, max(0.5, gy + 0.4 - gh(x, z))); }   // (never from below the green)
+  if (HO.land) {
+    // inland. 3: by the water (beside the steepest fall of a stream, or on the shore of the lake, or failing both by the fairway)
+    POSEN[2] = 'By the water'; POSEN[3] = 'The ridge'; POSEN[4] = 'Over the fairway'; POSEN[5] = 'Over the mountain';
+    let wx = mx, wz = (TEE[1] + GRN[1]) / 2, tx = GRN[0], tz = GRN[1], best = -1;
+    for (const f of T.falls) if (f[2] > best && abs(f[0]) < 200 && abs(f[1]) < 200) { best = f[2]; tx = f[0]; tz = f[1]; }
+    if (best < 0 && HO.basins.length) { const b = HO.basins[0], l = hypot(GRN[0] - b[0], GRN[1] - b[1]); tx = b[0] + (GRN[0] - b[0]) / l * (b[2] - 6); tz = b[1] + (GRN[1] - b[1]) / l * (b[2] - 6); }
+    { let bd = -1e9; for (let a = 0; a < TAU; a += 0.3) { const x = tx + cos(a) * 17, z = tz + sin(a) * 17, s = gh(x, z) < 0.4 || strm(x, z) > -1.5 ? -1e9 : -gh(x, z) + 6 * (cos(a) * SUN[0] + sin(a) * SUN[2]); if (s > bd) { bd = s; wx = x; wz = z; } } }
+    stand(wx, wz, tx, gh(tx, tz) + 1.5, tz, 0.3);
+    // 4: on the highest ground near the hole, looking down at the green
+    { let bx = mx, bz = wz, bh = -1; for (let x = -190; x <= 190; x += 6) for (let z = -190; z <= 190; z += 6) { const h = gh(x, z) - 0.06 * hypot(x - GRN[0], z - GRN[1]); if (h > bh && flat(x, z) > 0.75) { bh = h; bx = x; bz = z; } }
+      POSES.push([1, bx, gh(bx, bz) + 26, bz, GRN[0], gy, GRN[1]]); }
+    // 5: low over the fairway, looking to the green
+    { alongAt(APL[APL.length - 1] * 0.45); const x = P2[0], z = P2[1]; POSES.push([1, x - HDX * 30, gh(x, z) + 9, z - HDZ * 30, GRN[0], gy + 2, GRN[1]]); }
+    // 6: high over it all, behind the tee
+    POSES.push([1, clamp(TEE[0] - HDX * 100, -215, 215), max(TEE[2], gy) + 95 + HLEN * 0.08, clamp(TEE[1] - HDZ * 100, -215, 215), GRN[0] - HDX * 40, gy, GRN[1] - HDZ * 40]);
+    return;
+  }
+  POSEN[2] = 'On the beach'; POSEN[3] = 'The dunes'; POSEN[4] = 'The marsh'; POSEN[5] = 'Over the island';
   // 3: at the edge of the surf
   { const x = clamp(mx, -150, 150), z = T.zs(x) - 5; POSES.push([0, x, max(gh(x, z), SEA) + EYEH, z, x + SUN[0] * 80 + 20, 2.2, z + SUN[2] * 80 - 12]); }
   // 4: on the crest of the dunes, among the sea oats
@@ -547,7 +568,7 @@ function tick(dt) {
       F[VX] += ((sy * cp * mf + cw * mr) * sp - F[VX]) * k; F[VY] += ((sin(pitch) * mf + ku - kd) * sp - F[VY]) * k; F[VZ] += ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
       x += F[VX] * dt; y += F[VY] * dt; z += F[VZ] * dt;
       const rad = sqrt(x * x + z * z); if (rad > 420) { x *= 420 / rad; z *= 420 / rad; }
-      const g = max(gh(x, z), SEA + 0.4) + 0.6; y = y < g ? g : y > 160 ? 160 : y;
+      const g = max(gh(x, z), SEA + 0.4) + 0.6; y = y < g ? g : y > (HO.land ? 280 : 160) ? (HO.land ? 280 : 160) : y;
       F[BOB] = 0;
     } else {
       // on foot: slower in water and no deeper than the waist, a jump with Space
@@ -587,7 +608,7 @@ function toggleFly() {
   if (golfBusy()) return;
   if (gMode) { golfRoam(); fly = true; onG = false; note('Flying · G returns to your ball'); return; }
   // landing needs ground to land on
-  if (fly && wdepth(F[CX], F[CZ]) > 0.9) note('Over the water: fly back to the island to walk');
+  if (fly && wdepth(F[CX], F[CZ]) > 0.9) note('Over the water: fly back to land to walk');
   else { fly = !fly; onG = false; F[VY] = 0; note(fly ? 'Flying · G returns to your ball' : 'On foot'); }
 }
 function nextPose() { if (golfBusy()) return; golfRoam(); view = (view + 1) % POSES.length; goPose(view); note(POSEN[view]); }

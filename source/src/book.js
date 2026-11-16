@@ -21,13 +21,14 @@ function bookBuild() {
   bkEl.over.querySelectorAll('div').forEach((d, i) => { d.querySelector('b').textContent = `${i + 1} · ${HOLES[i].name}`; d.querySelector('span').textContent = `Par ${HOLES[i].par}`; d.querySelector('canvas').dataset.w = ''; });
   for (let n = 0; n < HOLES.length; n++) {
     setHole(n);
-    const L = genTerrain(1), N = L.N, K = { MH: L.MH, N, gs: L.gs, ty: new Uint8Array(N * N), haz: [] }, gap = HO.trees.gap || 26;
+    const L = genTerrain(1), N = L.N, K = { MH: L.MH, N, gs: L.gs, ty: new Uint8Array(N * N), haz: [], strm: HO.streams.length ? L.strmA : null, inl: HO.land > 0 }, gap = HO.trees.gap || (HO.land ? 31 : 26);
     // what covers the ground: 0 rough, 1 sand, 2 marsh, 3 woods (where the planting rule would put trees)
     for (let j = 0, o = 0; j < N; j++) for (let k = 0; k < N; k++, o++) {
       const x = k * K.gs - HW, z = j * K.gs - HW, h = K.MH[o]; if (h < 0) continue;
       const zo = L.nat(x, z, h); let t = L.NAT[0] > 0.5 ? 1 : L.NAT[1] > 0.5 ? 2 : 0;
       if (!t && h > 0.95 && zo.dO > 70 && lagQ(x, z) > 1.25) {
         let pl = min(-sdGreen(x, z) - 13, -sdMown(x, z) - 6); for (let i = 1; i < AP.length; i++) pl = min(pl, sdSeg(x, z, AP[i - 1][0], AP[i - 1][1], AP[i][0], AP[i][1]) - gap);
+        if (K.inl) { if (pl > 0 && !(HO.trees.top && h > HO.trees.top - 4) && 0.62 * HO.trees.k * (0.2 + 0.8 * sstep(0.32, 0.48, fbm2(x * 0.011 + 4, z * 0.011, 3, 20))) > 0.4) t = 3; K.ty[o] = t; continue; }
         const f = max(sstep(0.45, 0.62, fbm2(x * 0.014, z * 0.014, 3, 20)), sstep(105, 135, abs(x)), sstep(0.25, 0.6, zo.im) * sstep(1, 0.75, zo.im) * 0.9, HO.trees.k > 2 ? 0.8 : 0);
         if (pl > 0 && f * 0.42 * HO.trees.k > 0.17) t = 3;
       }
@@ -35,7 +36,7 @@ function bookBuild() {
     }
     // water across the line of play: where it starts and where it ends, in metres from the tee
     const tot = APL[APL.length - 1]; let wet = -1;
-    for (let s = 0; s <= tot; s++) { alongAt(s); const w = bkH(K, P2[0], P2[1]) < -0.02; if (w && wet < 0) wet = s; if (!w && wet >= 0) { if (s - wet > 2) K.haz.push([wet, s]); wet = -1; } }
+    for (let s = 0; s <= tot; s++) { alongAt(s); const w = bkH(K, P2[0], P2[1]) < -0.02 || (K.strm && K.strm(P2[0], P2[1]) > 0); if (w && wet < 0) wet = s; if (!w && wet >= 0) { if (s - wet > 2) K.haz.push([wet, s]); wet = -1; } }
     // the green: the way in, how far its front and back are from its middle, and how wide it is
     const a = AP[AP.length - 2], l = hypot(GRN[0] - a[0], GRN[1] - a[1]), ax = (GRN[0] - a[0]) / l, az = (GRN[1] - a[1]) / l;
     const edge = (ex, ez) => { let t = 0; while (t < 40 && sdGreen(GRN[0] + ex * t, GRN[1] + ez * t) > 0) t += 0.25; return t; };
@@ -67,6 +68,7 @@ function bookRaster(n, V, green) {
     const u = V.u0 + (px + 0.5) / s, v = V.v1 - (py + 0.5) / s, x = u * V.rx + v * V.dx, z = u * V.rz + v * V.dz, hg = bkH(K, x, z);
     let r, g, b;
     if (hg < -0.02) { const d = min(1, -hg / 3.5); r = 96 - 56 * d; g = 168 - 78 * d; b = 186 - 62 * d; }
+    else if (K.strm && K.strm(x, z) > -0.5) { r = 104; g = 174; b = 198; }   // a stream (drawn a little wide, to be seen)
     else {
       // light from the upper left of the page
       const sh = clamp(1 + (bkH(K, x - V.rx * 2 + V.dx * 2, z - V.rz * 2 + V.dz * 2) - bkH(K, x + V.rx * 2 - V.dx * 2, z + V.rz * 2 - V.dz * 2)) * 0.11, 0.72, 1.25);
@@ -84,6 +86,8 @@ function bookRaster(n, V, green) {
         else if (t === 3) { const dot = ihash(floor(x / 3.2), 7, floor(z / 3.2)) > 0.45; r = dot ? 52 : 84; g = dot ? 86 : 116; b = dot ? 52 : 66; }
         else { r = 98; g = 130; b = 72; }
         r *= sh; g *= sh; b *= sh;
+        // (inland: a contour line every 5 metres of height)
+        if (K.inl && !green && floor(hg / 5) !== floor(bkH(K, x + 1.7, z + 1.7) / 5)) { r *= 0.8; g *= 0.8; b *= 0.8; }
       }
     }
     D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = 255;

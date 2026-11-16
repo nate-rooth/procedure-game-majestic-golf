@@ -10,7 +10,7 @@ await say('Drawing the yardage book…', 0.12, 900);
 }
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
 goPose(0); F[EXA] = 1; F[GUST] = 0.6;
-await say('Listening to the surf…', 1, 400);
+await say(HO.land ? 'Listening to the falls…' : 'Listening to the surf…', 1, 400);
 BIRDS.update(0); render(); await Q.onSubmittedWorkDone();
 setTimeout(keep, 15e3, 'majesticgolfLoad', ''); // the load counts as survived after 15 s of frames
 loading = false; ui(true);
