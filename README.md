@@ -3,7 +3,7 @@
 **Nine holes on a barrier island, from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
 The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 138 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 139 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -64,6 +64,8 @@ You stand behind the ball. **Where you look is where you aim**: a dashed line on
 
 **Backspin.** A cleanly struck wedge checks on the green and stays where it lands, within a yard or two; a 7 iron runs on about 8 yards and a long iron more. Spin needs a clean strike off a good lie: out of rough or sand, or struck off the sweet spot, the ball comes out with less of it and runs. Off the green nothing checks much, and the chip is the club that is meant to run.
 
+**Shot data.** A small readout under the wind shows the club you last played, how far the ball carried before it first came down, and how far it went in all. It counts up while the ball is moving and stays until your next shot, which makes it the way to learn your distances. `T` switches it off and on (on a touch screen, tap it); the choice is remembered.
+
 Judging the shot is yours. The display tells you what a caddie would: how far the pin is, how much higher or lower it stands, what the ball is lying on, how the wind blows, and how far each club carries over flat ground in still air. Allowing for the wind, the slope and the lie, and choosing where on the bar to stop, is the game.
 
 **Three taps make a swing**, as in the classic golf games:
@@ -105,6 +107,7 @@ When the ball drops, a card shows the hole and the round so far. **Next hole** w
 | Swing | `Space` three times: start, power, strike (a mouse click does the same) |
 | Change club | `Q` longer, `E` shorter |
 | Yardage book | `B` (then `1` to `9` for a hole, `C` for the course, `B` or `Esc` to close) |
+| Shot data on / off | `T` |
 | Walk away from the ball | `W` `A` `S` `D` or the arrow keys; `Shift` runs, `Space` jumps |
 | Back to the ball (or to the card, once you have holed out) | `G` |
 | Fly / walk | `F` switches between walking and a free-flying camera (`Q` / `E` down and up) |
@@ -117,7 +120,7 @@ When the ball drops, a card shows the hole and the round so far. **Next hole** w
 
 You can leave the ball whenever you like and wander: over the dunes to the beach, into the surf up to your waist, along the marsh. **Just wander** in the menu skips the golf altogether.
 
-**On a touchscreen:** drag to aim, then tap the round **Swing** button three times: start, power, strike. **Club** steps through the bag and **Map** opens the yardage book. **Walk** lets you wander (left thumb moves, right thumb looks) and **To ball** brings you back. A phone held upright shows the page on its side, so turn it to landscape. Phones start on Low or Medium detail.
+**On a touchscreen:** drag to aim, then tap the round **Swing** button three times: start, power, strike. **Club** steps through the bag, **Map** opens the yardage book, and a tap on the shot data readout folds it away or brings it back. **Walk** lets you wander (left thumb moves, right thumb looks) and **To ball** brings you back. A phone held upright shows the page on its side, so turn it to landscape. Phones start on Low or Medium detail.
 
 ## Detail levels
 

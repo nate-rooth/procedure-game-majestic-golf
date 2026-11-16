@@ -176,6 +176,21 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
 /* top right, left of the menu button: the wind */
 #hw { top: max(.8em, env(safe-area-inset-top, 0px)); right: calc(max(.9em, env(safe-area-inset-right, 0px)) + 3.4em); display: flex; align-items: center; gap: .5em; font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
 #wa { display: block; font: 900 1.7em/1 var(--ui); color: var(--amber); }
+/* under the wind: the last shot's club, carry and total. A tap (or T) folds it away; folded, it is a faint label on
+   a touch screen, so it can be tapped open again, and nothing at all where there is a keyboard */
+#sx {
+  position: absolute; top: calc(max(.8em, env(safe-area-inset-top, 0px)) + 3.5em); right: max(.9em, env(safe-area-inset-right, 0px));
+  display: none; gap: .15em; min-width: 9.5em; padding: .5em .8em; border-radius: .6em; background: color-mix(in srgb, var(--night) 55%, transparent);
+  font-size: .74em; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); pointer-events: auto; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.sd #sx { display: grid; }
+#sx b { font-size: .8em; opacity: .75; }
+#sx span { display: flex; justify-content: space-between; gap: 1.2em; }
+#sx #sxc { color: var(--bone); }
+#sx i { font-style: normal; font-size: 1.2em; color: var(--bone); }
+body:not(.sd) #sx span { display: none; }
+@media (pointer: coarse) { body:not(.sd) #sx { display: grid; min-width: 0; opacity: .6; } }
+.won #sx { display: none !important; }
 /* bottom middle: club, distance and lie, and the power bar. Only while you stand at the ball */
 #hc { left: 50%; bottom: max(1.1em, env(safe-area-inset-bottom, 0px)); width: min(30em, 66%); transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .4s; }
 [data-golf=address] #hc { opacity: 1; }
@@ -274,6 +289,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
           <i><b>Q</b><b>E</b></i>Change club
           <i><b>G</b></i>Go to the ball
           <i><b>B</b></i>Yardage book
+          <i><b>T</b></i>Shot data
           <i><b>R</b></i>Restart hole
         </p>
         <p>
@@ -292,6 +308,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
 <div id="hud">
   <p id="hs"><span id="hn">Hole 1 · Par 3</span><b id="hk">Stroke 1</b></p>
   <p id="hw"><i id="wa">↑</i><span id="wt">6 mph</span></p>
+  <p id="sx"><b>Shot data</b><span id="sxc">No shot yet</span><span>Carry <i id="sx1">–</i></span><span>Total <i id="sx2">–</i></span></p>
   <div id="hc">
     <p><b id="cn">6 Iron</b><span id="cd"></span></p>
     <div id="pm"><i id="pz"></i><i id="pf"></i><i id="pl"></i><i class="tk" style="left:35.5%"></i><i class="tk" style="left:57%"></i><i class="tk" style="left:78.5%"></i><i id="pk"></i></div>

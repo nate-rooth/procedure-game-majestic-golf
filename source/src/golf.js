@@ -118,6 +118,21 @@ function trPut(always) {
   if (!always && trN) { const dx = B[0] - TRL[a - 3], dy = y - TRL[a - 2], dz = B[2] - TRL[a - 1]; if (dx * dx + dy * dy + dz * dz < 0.16) return; }
   TRL[a] = B[0]; TRL[a + 1] = y; TRL[a + 2] = B[2]; trN++;
 }
+// Shot data, a readout that can be switched on and off (T, or a tap on it): the club last played, how far the ball
+// carried before it first came down, and how far it went in all. It counts up while the ball is moving and then
+// stays until the next shot. Yards; feet for anything under 30 yards and for every putt.
+let shOn = true, shHas = false, shClub = '', shPutt = false, shCarry = -1, shTot = 0;
+try { shOn = localStorage.majesticgolfData !== '0'; } catch {}
+const shFmt = (m) => (shPutt || m * YD < 30 ? round(m * YD * 3) + ' ft' : round(m * YD) + ' yd');
+function shotShow() {
+  body.classList.toggle('sd', shOn);
+  const sx = $('sxc'); if (!sx) return;
+  sx.textContent = shHas ? shClub : 'No shot yet';
+  // in the air the carry is still growing; a putt has none
+  $('sx1').textContent = !shHas || shPutt ? '–' : shFmt(shCarry < 0 ? shTot : shCarry);
+  $('sx2').textContent = shHas ? shFmt(shTot) : '–';
+}
+function shotToggle() { shOn = !shOn; keep('majesticgolfData', shOn ? 1 : 0); shotShow(); note(shOn ? 'Shot data on' : 'Shot data off'); }
 // camera glide: from where it is to a new place and bearing
 const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
@@ -193,6 +208,7 @@ function golfHole() {
   hEl.n.textContent = `Hole ${HN + 1} · Par ${PAR} · ${HO.name}`;
   hEl.u.textContent = `Sea Oats Island · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
   hEl.wt.textContent = round(HO.wind[2] * 2.237) + ' mph';
+  shHas = false; shotShow();
   strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; glT = 1; started = true; swingCancel();
   placeBall(TEE[0], TEE[1]); lieNow = 1; pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   body.classList.remove('won'); setMode(0); hudText();
@@ -236,7 +252,7 @@ function strike(p, e) {
   p = max(p * (1 - abs(off) * 0.9) * (1 + g2), 0.03);
   FROM[0] = B[0]; FROM[1] = B[1]; FROM[2] = B[2];
   launch(B, B[0], B[1], B[2], club, p, aimYaw + off * k + g1 * L_S[lieNow] * 0.25, lieNow, 1 - min(abs(off) * 5, 0.6));
-  strokes++; landed = false; penalty = false;
+  strokes++; landed = false; penalty = false; shClub = CLUBS[club][0]; shPutt = isPutt(club); shCarry = -1; shTot = 0; shHas = true;
   SHD[0] = sin(aimYaw); SHD[1] = -cos(aimYaw);
   chase = !isPutt(club) && p * CLUBS[club][4] > 55; shotT = 0; restT = 0; trN = 0; fade = 1; trPut(1);
   sfx(isPutt(club) ? 2 : 1, isPutt(club) ? p * 0.6 : p * min(1, 0.35 + CLUBS[club][4] / 200));
@@ -333,9 +349,11 @@ function golfTick(dt) {
       const n = Math.ceil(dt * 240);
       for (let i = 0; i < n && B[6]; i++) {
         const e = ballStep(B, dt / n);
+        // (where it first comes down is the carry of the shot)
+        if (e && e < 4 && shCarry < 0 && !shPutt) shCarry = hypot(B[0] - FROM[0], B[2] - FROM[2]);
         if (e === 1) { const lie = surfAt(B[0], B[2]); sfx(lie > 3 ? 4 : 3, min(bounceV / 14, 1)); landed = true; }
-        else if (e === 2) { sfx(5, 1); penalty = true; }
-        else if (e === 3) { sfx(6, 1); trPut(1); holeOut(); return; }
+        else if (e === 2) { sfx(5, 1); penalty = true; shTot = hypot(B[0] - FROM[0], B[2] - FROM[2]); }
+        else if (e === 3) { sfx(6, 1); trPut(1); shTot = hypot(PIN[0] - FROM[0], PIN[1] - FROM[2]); holeOut(); shotShow(); return; }
         trPut(e);
       }
     } else {
@@ -374,6 +392,7 @@ function project(x, y, z) {
   return SCR[0] > -40 && SCR[0] < canvas.clientWidth + 40 && SCR[1] > -40 && SCR[1] < canvas.clientHeight + 40;
 }
 function hudLive() {
+  if (shOn && gMode === 2) { if (B[6]) shTot = hypot(B[0] - FROM[0], B[2] - FROM[2]); shotShow(); }
   const py = gh(PIN[0], PIN[1]) + 2.75, dc = hypot(PIN[0] - F[CX], PIN[1] - F[CZ]), db = hypot(B[0] - F[CX], B[2] - F[CZ]);
   if (!holed && gMode < 2 && dc > 28 && project(PIN[0], py, PIN[1])) { hEl.pin.style.cssText = `display:block;left:${SCR[0].toFixed(1)}px;top:${SCR[1].toFixed(1)}px`; hEl.pd.textContent = ((gMode === 1 ? pinD : dc) * YD).toFixed(0); }
   else hEl.pin.style.display = 'none';

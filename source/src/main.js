@@ -606,6 +606,7 @@ const key = (e, v) => {
       else if (e.code === 'KeyG' || e.code === 'Enter') { if (gMode === 0) toBall(1.2); else if (gMode === 3 && e.code === 'Enter') nextHole(); }
       else if (e.code === 'KeyR') { if (!golfBusy()) golfReset(); }
       else if (e.code === 'KeyB') bookOpenAt();
+      else if (e.code === 'KeyT') shotToggle();
       else if (e.code >= 'Digit1' && e.code <= 'Digit6' && !golfBusy()) { golfRoam(); view = e.code.charCodeAt(5) - 49; goPose(view); note(POSEN[view]); }
     }
   }
@@ -687,6 +688,7 @@ $('bw').onclick = () => { go(0); if (gMode) walkOff(); else note('Wander where y
 $('bv').onclick = () => { go(0); nextPose(); };
 $('br').onclick = () => { go(0); golfReset(); };
 $('bb').onclick = () => bookOpenAt(); $('tm').onclick = () => bookOpenAt();
+$('sx').onclick = () => shotToggle();
 // the card: on to the next hole, or put the card away and stay (G, or To ball, brings it back)
 $('sa').onclick = () => { sound(); if (!mob) capture(); nextHole(); };
 $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
