@@ -226,7 +226,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   // (g.th.z below zero is the opposite of dry: rough kept short and green, like a lawn)
   let dry = max(g.th.z, 0.); alb = mix(alb, vec3f(.118, .104, .048) * (.7 + .6 * B.a), dry * .6);
   alb = mix(alb, vec3f(.050, .098, .030) * (.8 + .4 * A.b) * (.9 + .2 * B.a), max(-g.th.z, 0.));
-  alb *= mix(vec3f(1.), vec3f(.74, .92, .74), g.th.w);   // (deeper green in the mountains)
+  alb *= mix(vec3f(1.), vec3f(.74, .92, .74), g.th.w * (1. - dry));   // (deeper green inland, unless the course is a dry one)
   // (inland the ground map's second channel is not marsh: it says how far into a stream this is)
   let inl = g.th.w; let sdw = mix(-9., (gm.g - .5) * 8., inl);
   alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g * (1. - inl));
@@ -360,6 +360,25 @@ fn tri(p: vec3f, n: vec3f) -> TP {
     // (towards evening some of the windows are lit)
     glow = glass * g.mis.w * .55 * step(.62, hs(floor(u / 2.7 + .5) * 3.1 + floor(hy / 2.8) * 7.7 + i.m.x * 91.)) * (.6 + .4 * ss(.7, .0, wv));
     bump = .25; gloss = mix(.04, .7, glass);
+  } else if (mat == 12u) {    // old masonry: red sandstone, grey where it has weathered and on the domes, a dark pointed arch in each wall
+    let u = select(i.op.x, i.op.z, abs(on.x) > abs(on.z));
+    // the walls are laid in courses of blocks, each its own shade of red, a few of them grey; the domes are plastered
+    let row = floor(hy / .46); let bu = u / .95 + row * .5; let bt = hs(floor(bu) * 1.7 + row * 5.3 + i.m.x * 9.); let wallk = step(abs(on.y), .5) * step(.65, i.ao);
+    let red = mix(vec3f(.15, .062, .040), vec3f(.31, .140, .085), bt) * (.85 + .3 * hgt);
+    let grey = mix(vec3f(.15, .14, .12), vec3f(.33, .31, .27), hgt) * (.85 + .3 * bt);
+    alb = mix(grey, mix(red, grey * .8, step(.86, hs(bt * 91.7))), wallk);
+    alb *= mix(1., mix(.5, 1., step(.05, fract(bu)) * step(.09, fract(hy / .46))), wallk);
+    alb *= 1. - .45 * ss(.35, .8, hs(floor(atan2(i.op.z, i.op.x) * 9.) + i.m.x) * (1. - wallk)) * ss(.9, .2, on.y) * (.5 + .5 * hgt);   // rain streaks down the dome
+    let hw = 1.45 * (1. - pow(sat((hy - 2.4) / 2.1), 1.7));
+    alb = mix(alb, vec3f(.010, .009, .009), step(abs(u), hw) * step(hy, 4.5) * step(.15, hy) * step(.9, i.ao) * step(abs(on.y), .3));
+    bump = 1.7;
+  } else if (mat == 13u) {    // a peacock: blue neck and breast, a green train, grey legs
+    alb = mix(vec3f(.10, .09, .08), mix(vec3f(.03, .15, .07) * (.6 + .9 * B.h), vec3f(.010, .055, .33), ss(.7, .9, i.ao)), ss(.35, .5, i.ao)); bump = .3; gloss = .55;
+  } else if (mat == 14u) {    // a spotted deer: tawny with white spots, pale underneath, darker legs, antlers the colour of bone
+    alb = mix(vec3f(.24, .14, .070), vec3f(.35, .22, .115), A.c);
+    alb = mix(alb, vec3f(.60, .56, .48), ss(.60, .68, C.c) * ss(.8, .95, i.ao) * ss(-.3, .1, on.y));
+    alb = mix(alb, vec3f(.50, .46, .40), ss(-.25, -.75, on.y) * step(.75, i.ao));
+    alb *= mix(.7, 1., ss(.4, .75, i.ao)); alb = mix(vec3f(.32, .28, .22), alb, ss(.25, .35, i.ao)); bump = .3;
   } else if (mat == 1u) {     // palmetto: a lattice of old leaf bases, grey-brown
     let an = atan2(i.op.z, i.op.x) / TAU * 9.;
     let gr = min(abs(fract(an + hy * 2.3) - .5), abs(fract(an - hy * 2.3) - .5));
@@ -457,6 +476,9 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
     let id = floor(a); let f = abs(fract(a) - .5);
     let len = .55 + .45 * hs(id * 1.7 + r * 31.);
     return vec2f(st(min(.33 / max(rad, .05), .5), f, px * 7. / max(rad, .1)) * st(len, rad, px * 2.), .5 + .5 * rad);
+  } else if (kind == 17u) {    // a peacock's fan: a half circle of feathers with a scalloped edge
+    let q = vec2f((uv.x - .5) * 2., v); let rad = length(q); let an = atan2(q.x, q.y);
+    return vec2f(st(.97, rad + .05 * abs(fract(an * 7.) - .5), px * 3.) * step(.1, rad), rad);
   } else if (kind == 9u) {     // sea oats: blades and stems below, the flat nodding seed head above
     if (v < .5) { return vec2f(1., v * 2.); }
     let w = (v - .5) * 2.; let zz = abs(fract(w * 6. + r * 3.) - .5) * 2.;
@@ -479,6 +501,13 @@ fn pat(kind: u32, uv: vec2f, r: f32, px: f32) -> vec2f {
   }
   else if (kind == 5u) { alb = mix(vec3f(.030, .060, .026), vec3f(.070, .110, .038), pt.y); tk = .5; }
   else if (kind == 15u) { alb = mix(vec3f(.020, .046, .028), vec3f(.050, .092, .046), pt.y); tk = .4; }   // hemlock: dark, blue-green
+  else if (kind == 17u) {      // the fan: green vanes with a darker shaft down each feather, and three staggered rows of eyes
+    let q = vec2f((i.uv.x - .5) * 2., v); let rad = length(q); let an = atan2(q.x, q.y);
+    var fc = mix(vec3f(.010, .050, .026), vec3f(.034, .120, .044), .5 + .5 * cos((fract(an * 7.) - .5) * TAU)) * (.55 + .6 * rad);
+    for (var r = 0; r < 3; r++) { let rr = .46 + .21 * f32(r); let d = length(vec2f((fract(an * 7. + .5 * f32(r)) - .5) / 7. * rr, rad - rr));
+      fc = mix(fc, vec3f(.17, .11, .025), ss(.058, .046, d)); fc = mix(fc, vec3f(.008, .085, .12), ss(.040, .031, d)); fc = mix(fc, vec3f(.005, .008, .07), ss(.022, .015, d)); }
+    alb = fc; tk = .2;
+  }
   else if (kind == 16u) { alb = mix(vec3f(.030, .074, .020), vec3f(.092, .150, .036), pt.y) * mix(vec3f(1.), vec3f(1.12, 1.05, .8), fract(sd * 5.3)); tk = .9; }   // a shade tree in summer leaf: fresh green
   else if (kind == 14u) {      // a mountain hardwood in autumn: each tree its own colour, from green through gold and orange to red
     let h = fract(sd * 5.3) + (i.rn - .5) * .16;

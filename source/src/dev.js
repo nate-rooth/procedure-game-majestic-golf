@@ -18,6 +18,8 @@ window.DF = {
   hold: () => { dynT = -Infinity; },          // keep the resolution fixed
   hideMenu: () => { ui(false); },
   gh, wdepth, coverAt, surfAt, simShot, get T() { return T; },
+  // where the things of one kind stand on this hole (by the name its model was baked under)
+  find: (name) => { const out = []; for (let m = 0; m < MODELS.length; m++) if (MODELS[m].name === name) for (let i = MST[m]; i < MST[m + 1]; i++) out.push([BD[i * 12], BD[i * 12 + 1], BD[i * 12 + 2]]); return out; },
   get size() { return [W, H]; },
   set: (o) => { if (o.expo !== undefined) EXPO = o.expo; if (o.rays !== undefined) RAYS = o.rays; if (o.dens !== undefined) UB[61] = o.dens; if (o.t !== undefined) F[TIME] = o.t; },
   sound, step, thud, mute,

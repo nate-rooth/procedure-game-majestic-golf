@@ -311,6 +311,39 @@ const C_PARK = [
     tee: [178, -30, 4.8], fair: [[120, -26, 22, 5], [36, -14, 23, 5.6], [-46, 2, 22, 6.2], [-96, 14, 19, 6.8]], green: PG([-150, 30], 15, 7.6, 0, 2.8), pin: [-152, 32],
     bunk: [[60, 8, 4.6, 1], [-130, 14, 4.2, 0.4], [-160, 50, 4.2, 3.5]], wind: [-0.9, 0.2, 1.6] },
 ];
+// Mor Bagh ("the peacock garden"): an old course on flat ground among tombs. Narrow fairways between walls of
+// thorn scrub, the domes of five centuries standing beside the greens, peacocks and spotted deer everywhere.
+// ruins: [x, z, what (0 tomb, 1 pavilion, 2 wall), the way it faces, size]
+const DG = (c, r, h, seed) => ({ c, r, s: [0.12, seed, 0.07, seed * 2], h, tilt: [0.008 * cos(seed), 0.008 * sin(seed)], und: [0.1, 0.24, 0.26, seed, seed * 1.7] });
+const C_BAGH = [
+  { name: 'Darwaza', par: 4, seed: 70,
+    tee: [-178, -52, 5], fair: [[-120, -44, 13, 5], [-38, -24, 14, 5.2], [40, -4, 13, 5.5], [90, 10, 12, 5.8]], green: DG([140, 28], 11.5, 6.3, 0.6), pin: [142, 30],
+    bunk: [[-20, -4, 3.8, 1], [60, -22, 3.8, 2.3], [124, 12, 3.6, 0.5], [150, 46, 3.6, 3.2]], ruins: [[-152, -16, 2, 0.4, 1], [180, 52, 0, -2.1, 1]], wind: [0.6, 0.5, 1.6] },
+  { name: 'Kikar', par: 4, seed: 71,
+    tee: [-170, 84, 5.5], fair: [[-114, 74, 13, 5.3], [-36, 50, 14, 5], [34, 8, 13, 5], [72, -36, 12, 5.2]], green: DG([104, -82], 11.5, 5.8, 1.9), pin: [102, -80],
+    bunk: [[-10, 28, 3.8, 0.5], [50, 30, 3.6, 2], [88, -96, 3.6, 4], [120, -70, 3.6, 1.2]], ruins: [[22, 72, 1, 0.3, 1]], wind: [0.3, -0.7, 1.8] },
+  { name: 'Gumbad', par: 3, seed: 72, mt: { cor: 0 },
+    tee: [-70, -34, 5.2], green: DG([72, 14], 12, 5.6, 2.4), pin: [74, 12],
+    bunk: [[50, -4, 3.6, 1], [64, 34, 3.6, 3]], ruins: [[114, 34, 0, -1.93, 1.15]], wind: [-0.4, -0.6, 1.4] },
+  { name: 'Baoli', par: 5, seed: 73, basins: [[112, -10, 24, 0.07]],
+    tee: [-186, -146, 4.6], fair: [[-130, -130, 13, 4.6], [-50, -96, 14, 5], [28, -36, 13, 5.2], [58, 36, 13, 5.5], [24, 100, 12, 5.8]], green: DG([-32, 144], 11.5, 6.2, 0.3), pin: [-34, 146],
+    bunk: [[-70, -80, 3.8, 1], [0, -66, 3.6, 2.5], [36, 62, 3.6, 4], [-18, 128, 3.6, 1.6], [-48, 156, 3.4, 3]], ruins: [[134, -40, 1, 2.2, 1.1], [-74, 170, 2, 1.2, 1]], wind: [0.5, -0.5, 2] },
+  { name: 'Chital', par: 4, seed: 74,
+    tee: [172, -136, 4.8], fair: [[124, -102, 13, 5], [62, -36, 14, 5.4], [14, 34, 13, 5.8], [-10, 80, 12, 6]], green: DG([-38, 128], 11.5, 6.4, 1.2), pin: [-40, 126],
+    bunk: [[92, -46, 3.8, 1], [34, -18, 3.6, 2.6], [-16, 54, 3.6, 4.2], [-54, 118, 3.6, 0.6]], wind: [0.8, 0.3, 1.8] },
+  { name: 'Mor', par: 3, seed: 75, mt: { cor: 0 },
+    tee: [-84, 36, 6], green: DG([60, -12], 12, 5.4, 2), pin: [62, -14],
+    bunk: [[40, -26, 3.6, 1], [76, 6, 3.6, 2], [52, 10, 3.4, 4]], ruins: [[88, -46, 1, -0.8, 1]], wind: [-0.8, -0.3, 1.2] },
+  { name: 'Neem', par: 4, seed: 76,
+    tee: [-168, -16, 5], fair: [[-110, -10, 13, 5], [-34, 4, 14, 5.2], [30, 22, 12, 5.5]], green: DG([104, 44], 11, 6, 0.9), pin: [106, 42],
+    bunk: [[-20, -14, 3.8, 1], [12, 34, 3.6, 2], [84, 30, 3.6, 0.5], [110, 62, 3.6, 3.3]], wind: [0.7, -0.4, 1.8] },
+  { name: 'Shikargah', par: 4, seed: 77,
+    tee: [150, 126, 6], fair: [[100, 96, 13, 5.8], [32, 52, 13, 5.5], [-36, 8, 13, 5.2], [-84, -26, 12, 5.2]], green: DG([-130, -60], 11.5, 5.6, 1.5), pin: [-132, -58],
+    bunk: [[10, 22, 3.6, 1], [-60, 10, 3.6, 2.6], [-142, -42, 3.4, 4], [-114, -74, 3.4, 0.8]], ruins: [[-62, -72, 2, 0.9, 1]], wind: [-0.6, -0.5, 1.4] },
+  { name: 'Maqbara', par: 4, seed: 78,
+    tee: [184, -36, 5], fair: [[128, -30, 14, 5.2], [40, -18, 14, 5.6], [-48, -2, 14, 6], [-104, 10, 12, 6.4]], green: DG([-154, 26], 12.5, 7, 2.8), pin: [-156, 28],
+    bunk: [[70, -40, 3.8, 1], [-10, 4, 3.6, 2.2], [-136, 10, 3.6, 0.4], [-164, 46, 3.6, 3.5]], ruins: [[-198, 44, 0, 1.77, 1.3]], wind: [-0.9, 0.2, 1.6] },
+];
 
 // ---------------------------------------------------------------- the courses, and what sets each apart
 // th: what the shaders are told [cloud cover, how grey the light, how dry the turf, 0]; def: what its holes take
@@ -336,6 +369,10 @@ const COURSES = [
     def: { land: 1, houses: 1, bunkD: 0.42, mt: { h0: 5.5, amp: 1.5, f: 0.006, cor: 0.85, cw: [20, 60], rim: 4, rim0: 160, floor: 1.6 }, trees: { k: 0.4, gap: 34 } }, say: ['Rolling out the lawns', 'Planting shade trees and willows'],
     models: ['shade', 'willow', 'pine', 'myrtle', 'house'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.4, pelicans: 0,
     mix: { ham: [['willow', 1]], dune: [['shade', 1]], up: [['shade', 0.88], ['pine', 1]] } },
+  { name: 'Mor Bagh', about: 'An old course among tombs, thorn scrub and peacocks', holes: C_BAGH, th: [0.1, 0.1, 0.62, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.05, haze: 2.3, songbirds: 0.5, peacock: 1,
+    def: { land: 1, bunkD: 0.6, ruins: [], mt: { h0: 5, amp: 1.1, f: 0.006, cor: 0.85, cw: [14, 45], rim: 3, rim0: 165, floor: 1.6 }, trees: { k: 1.5, gap: 22, scrub: 2.4 } }, say: ['Levelling the old garden', 'Planting thorn trees, and letting the peacocks in'],
+    models: ['kikar', 'shade', 'myrtle', 'tomb', 'peacock', 'deer', 'snag'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.7, pelicans: 0,
+    mix: { ham: [['shade', 1]], dune: [['kikar', 1]], up: [['kikar', 0.58], ['shade', 1]] } },
 ];
 // the course being played: CN its number, HOLES its holes, TH what sets it apart
 let CN = 0, HOLES = C_SEA, TH = COURSES[0];

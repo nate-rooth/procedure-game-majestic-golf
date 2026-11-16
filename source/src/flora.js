@@ -150,6 +150,7 @@ function genBroad(H, P) {
   return { tubes, cards, perch, r: r0, h: H, cr: (P.dead ? 1.5 : cr) * wd, cb: P.dead ? H : max(cbm, 2), trunk };
 }
 const MAPLE = { r0k: 0.021, trunk: [0.36, 0.5], spread: 0.78, levels: 3, leaf: 2.1, dens: 3.0, fill: 0.95, crook: 0.14 };   // a tall forest hardwood
+const KIKAR = { r0k: 0.03, trunk: [0.3, 0.42], spread: 1.1, levels: 3, leaf: 1.25, dens: 3.6, fill: 0.5, crook: 0.32, wide: 1.5 };   // a flat-topped thorn tree of dry country
 const SHADE = { r0k: 0.026, trunk: [0.28, 0.38], spread: 0.9, levels: 3, leaf: 2.2, dens: 3.1, fill: 1.0, crook: 0.16, wide: 1.15 };   // a spreading shade tree
 const WILLOW = { r0k: 0.032, trunk: [0.24, 0.32], spread: 1.05, levels: 3, leaf: 2.7, dens: 3.4, fill: 0.55, crook: 0.2, hang: 1.25, wide: 1.25 };   // a weeping willow
 const SCRUBOAK = { r0k: 0.03, trunk: [0.3, 0.42], spread: 0.95, levels: 3, leaf: 1.5, dens: 3.2, fill: 0.7, crook: 0.3 };   // a small crooked oak of dry sand
@@ -278,6 +279,53 @@ function genHouse(v) {
     face([x + s, hW, s], [x + s, hW, -s], [x + s, y1, -s], [x + s, y1, s], 0.2); face([x - s, hW, -s], [x - s, hW, s], [x - s, y1, s], [x - s, y1, -s], 0.2); face([x - s, y1, s], [x + s, y1, s], [x + s, y1, -s], [x - s, y1, -s], 0.2); }
   return { mesh: [m], r: 6, h: hW + rise, cr: 7 };
 }
+// Old masonry: a domed tomb on its plinth (0), a small pavilion of four pillars under a dome (1), a length of ruined
+// wall (2). The value stored next to the normal: 1 a wall the shader cuts an arch into, 0.8 plain stone, 0.5 dome
+function genTomb(v) {
+  const m = new Mesh();
+  const face = (a, b, c, d, ax) => { const i = [a, b, c, d].map((p) => m.v(p[0], p[1], p[2], ax)); m.quad(i[0], i[1], i[2], i[3]); };
+  const box = (x0, x1, y0, y1, z0, z1, ax) => {
+    face([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], ax); face([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], ax);
+    face([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], ax); face([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], ax);
+    face([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0.8);
+  };
+  const dome = (r, y, k) => { const P = []; for (let i = 0; i <= 7; i++) { const t = i / 7; P.push([r * cos(t * 1.5) * (1 + 0.06 * sin(t * 3.1)), y + r * k * sin(t * 1.5708), 0.5]); } P.push([0.12, y + r * k + 0.5, 0.5], [0, y + r * k + 0.9, 0.5]); m.lathe(P, 14); };
+  if (v === 0) { box(-6.6, 6.6, -1, 0.9, -6.6, 6.6, 0.8); box(-4.6, 4.6, 0.9, 7.2, -4.6, 4.6, 1); box(-4.9, 4.9, 7.2, 7.7, -4.9, 4.9, 0.8); m.lathe([[3.7, 7.7, 0.8], [3.7, 9.1, 0.8], [3.5, 9.1, 0.5]], 8); dome(3.5, 9.1, 1.05);
+    return { mesh: [m], r: 6.6, h: 14, cr: 7 }; }
+  if (v === 1) { box(-2.7, 2.7, -1, 0.5, -2.7, 2.7, 0.8); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 2 - 0.24, sx * 2 + 0.24, 0.5, 3.4, sz * 2 - 0.24, sz * 2 + 0.24, 0.8); box(-2.6, 2.6, 3.4, 3.8, -2.6, 2.6, 0.8); dome(2.0, 3.8, 0.95);
+    return { mesh: [m], r: 2.8, h: 6.5, cr: 3 }; }
+  // the wall: a row of blocks of uneven height, as the top has fallen away
+  const sd = rr(0, 50); for (let k = 0; k < 7; k++) { const x0 = -5.6 + k * 1.6, hh = 2.2 + 3.2 * fbm2(k * 0.7 + sd, 1.3, 2, 80) + (abs(k - 3) < 2 ? 1.6 : 0); box(x0, x0 + 1.6, -1, hh, -0.5, 0.5, 1); }
+  return { mesh: [m], r: 5.6, h: 6, cr: 6 };
+}
+// A peacock, its train trailing behind it, or (fan) raised in a half circle. The value next to the normal:
+// 1 the blue of neck and breast, 0.6 the green of the train, 0.3 legs and beak. It faces +z
+function genPeacock(fan) {
+  const m = new Mesh(), cards = [];
+  m.add(icosphere(1, (x, y, z) => [x * 0.16, y * 0.17 + 0.52, z * 0.29 - 0.02, 1]));
+  m.tube([[0, 0.6, 0.2], [0, 0.82, 0.3], [0, 0.98, 0.3], [0, 1.04, 0.35]], (k) => [0.07, 0.05, 0.04, 0.034][k], 6, true, () => 1);
+  m.add(icosphere(1, (x, y, z) => [x * 0.045, y * 0.045 + 1.05, z * 0.06 + 0.39, 1]));
+  m.tube([[0, 1.04, 0.44], [0, 1.03, 0.5]], (k) => [0.015, 0.004][k], 4, true, () => 0.3);
+  for (const s of [-1, 1]) m.tube([[s * 0.07, 0.42, 0], [s * 0.07, 0.2, 0.03], [s * 0.07, 0, 0]], 0.014, 4, true, () => 0.3);
+  if (fan) cards.push({ b: [0, 0.42, -0.2], d: [0, 0.97, -0.24], s: [1, 0, 0], len: 1.15, wid: 2.3, imp: 0, fix: 1, o: { nb: [0, 0.3, 1], nk: 0.3, ao0: 1, ao1: 1, sw0: 0, sw1: 0.1 } });
+  else m.tube([[0, 0.54, -0.24], [0, 0.34, -0.75], [0, 0.14, -1.3], [0, 0.04, -1.9]], (k, an) => [0.12, 0.17, 0.15, 0.03][k] * (0.4 + 0.6 * abs(cos(an))), 6, true, () => 0.6);
+  return { mesh: [m], cards, r: 0.3, h: 1.1, cr: 0.6 };
+}
+// A spotted deer: grazing or standing, a hind or (stag) with antlers. Next to the normal: 1 body, 0.4 legs, 0.2 antlers
+function genDeer(graze, stag) {
+  const m = new Mesh(), hb = 0.78;
+  m.add(icosphere(2, (x, y, z) => [x * 0.24, y * 0.26 + hb, z * 0.56, 1]));
+  const nk = graze ? [[0, hb + 0.06, 0.42], [0, hb - 0.12, 0.72], [0, 0.36, 0.93]] : [[0, hb + 0.08, 0.42], [0, hb + 0.38, 0.6], [0, hb + 0.6, 0.66]], hd = nk[2], fw = graze ? [-0.1, 0.2] : [-0.04, 0.22];
+  m.tube(nk, (k) => [0.13, 0.09, 0.07][k], 6, true, () => 1);
+  m.tube([[0, hd[1], hd[2] - 0.05], [0, hd[1] + fw[0] * 0.5, hd[2] + fw[1] * 0.5], [0, hd[1] + fw[0], hd[2] + fw[1]]], (k) => [0.075, 0.06, 0.032][k], 6, true, () => 1);
+  for (const s of [-1, 1]) {
+    m.tube([[s * 0.06, hd[1] + 0.05, hd[2] - 0.03], [s * 0.15, hd[1] + 0.16, hd[2] - 0.07]], (k) => [0.035, 0.012][k], 4, true, () => 1);
+    for (const zf of [0.36, -0.4]) m.tube([[s * 0.12, hb - 0.12, zf], [s * 0.12, 0.38, zf + (zf > 0 ? 0.02 : -0.05)], [s * 0.12, 0, zf]], (k) => [0.06, 0.03, 0.022][k], 5, true, () => 0.4);
+    if (stag) { m.tube([[s * 0.05, hd[1] + 0.08, hd[2] - 0.04], [s * 0.16, hd[1] + 0.35, hd[2] - 0.12], [s * 0.2, hd[1] + 0.62, hd[2] - 0.02]], 0.014, 4, true, () => 0.2); m.tube([[s * 0.13, hd[1] + 0.27, hd[2] - 0.1], [s * 0.2, hd[1] + 0.36, hd[2] + 0.06]], 0.011, 4, true, () => 0.2); }
+  }
+  m.tube([[0, hb + 0.08, -0.5], [0, hb - 0.06, -0.6]], (k) => [0.035, 0.015][k], 4, true, () => 0.8);
+  return { mesh: [m], r: 0.35, h: 1.4, cr: 0.8 };
+}
 // a boulder
 function genRock() {
   const sd = rr(0, 90), sx = rr(0.8, 1.35), sy = rr(0.5, 0.9), sz = rr(0.8, 1.35);
@@ -309,6 +357,10 @@ function makeModels() {
     shade: () => reg(5, (i) => bake(genBroad(mix(9, 15, (i + rnd()) / 5), SHADE), 3, 16, 'shade', TL)),
     willow: () => reg(3, (i) => bake(genBroad(mix(8, 11, (i + rnd()) / 3), WILLOW), 3, 16, 'willow', TL)),
     house: () => reg(3, (i) => bake(genHouse(i), 11, 0, 'house', ALL)),
+    kikar: () => reg(4, (i) => bake(genBroad(mix(5, 8.5, (i + rnd()) / 4), KIKAR), 3, 6, 'kikar', TL)),
+    tomb: () => reg(3, (i) => bake(genTomb(i), 12, 0, 'tomb', ALL)),
+    peacock: () => [bake(genPeacock(0), 13, 0, 'peacock', ML), bake(genPeacock(1), 13, 17, 'peacock', ML)],
+    deer: () => [bake(genDeer(1, 0), 14, 0, 'deer', ML), bake(genDeer(0, 0), 14, 0, 'deer', ML), bake(genDeer(0, 1), 14, 0, 'deer', ML)],
     blackjack: () => reg(4, (i) => bake(genBroad(mix(4.5, 8, (i + rnd()) / 4), SCRUBOAK), 3, 14, 'blackjack', TL)),
     flag: () => [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: () => [bake(genMarker(), 9, 0, 'marker', ML)],
@@ -381,6 +433,10 @@ function growCoast(T, M) {
   // houses beside a neighbourhood hole (the walker goes round them)
   const HS = (HO.land && M.house && T.houses) || [];
   for (const s of HS) { big.push(inst(M.house[s[3] % M.house.length], s[0], gh(s[0], s[1]) - 0.05, s[1], 1, qAxis(0, 1, 0, s[2]))); for (let k = -1; k <= 1; k++) coll.push(s[0] + cos(s[2]) * k * 3.8, s[1] - sin(s[2]) * k * 3.8, 4.8); }
+  // old tombs, pavilions and walls, where a hole has them
+  const RU = (HO.land && M.tomb && HO.ruins) || [];
+  for (const s of RU) { const md = MODELS[M.tomb[s[2]]], sc = s[4] || 1; big.push(inst(M.tomb[s[2]], s[0], gh(s[0], s[1]) - 0.25, s[1], sc, qAxis(0, 1, 0, s[3])));
+    if (s[2] === 2) for (let k = -2; k <= 2; k++) coll.push(s[0] + cos(s[3]) * k * 2.4 * sc, s[1] - sin(s[3]) * k * 2.4 * sc, 1.5); else coll.push(s[0], s[1], (s[2] ? 2.9 : 6.9) * sc); }
   if (HO.land) {
     // --- a mountain forest: hardwoods in their autumn colours, dark hemlock in groves and along the water, with
     // clearings; none where the hole is played, on bare rock or in a stream
@@ -389,6 +445,7 @@ function growCoast(T, M) {
       const x = (gx + rnd()) * G, z = (gz + rnd()) * G, h = gh(x, z);
       if (h < 0.7 || play(x, z) < 0 || strm(x, z) > -2.4 || flat(x, z) < 0.66 || (HO.trees.top && h > HO.trees.top - 9 * rnd())) continue;   // (top: no trees above this height)
       if (HS.length && HS.some((s) => hypot(x - s[0], z - s[1]) < 13.5)) continue;
+      if (RU.some((s) => hypot(x - s[0], z - s[1]) < (s[2] ? 7 : 12) * (s[4] || 1))) continue;
       const open = sstep(0.32, 0.48, fbm2(x * 0.011 + 4, z * 0.011, 3, 20));
       if (rnd() > min(0.62 * HO.trees.k * (0.2 + 0.8 * open), 0.95)) continue;
       const byWater = sstep(20, 5, wdist(x, z)), grove = sstep(0.56, 0.7, fbm2(x * 0.016 + 9, z * 0.016, 2, 21));
@@ -404,6 +461,22 @@ function growCoast(T, M) {
       if (crowded(x, z, 0.8)) continue;
       claim(x, z, 0.7);
       big.push(inst(m, x, h - 0.05, z, sc, upright(0.1))); splat(x, z, MODELS[m].cr * sc, 0.35);
+    }
+    // spotted deer in small herds in the rough beside the fairway, and peacocks: by the ruins, at the edge of the
+    // fairway, one near the tee and one, its fan up, near the green
+    if (M.deer) {
+      rseed(34); const tot = APL[APL.length - 1];
+      const beast = (m, x, z, yaw, sc) => { if (gh(x, z) < 0.6 || sdGreen(x, z) > -4 || sdBunk(x, z) > -2 || crowded(x, z, 0.5)) return false; claim(x, z, 0.5); big.push(inst(m, x, gh(x, z), z, sc, qAxis(0, 1, 0, yaw))); return true; };
+      for (let hN = 0; hN < 4; hN++) {
+        alongAt(rr(0.2, 0.85) * tot); const sd = rnd() < 0.5 ? -1 : 1, off = rr(20, 34), cx = P2[0] - HDZ * sd * off, cz = P2[1] + HDX * sd * off, face = rnd() * TAU, n = ri(3, 6);
+        if (sdMown(cx, cz) > -3) continue;
+        for (let k = 0; k < n; k++) beast(M.deer[k === 0 ? 2 : rnd() < 0.6 ? 0 : 1], cx + rr(-6, 6), cz + rr(-6, 6), face + rr(-0.9, 0.9), rr(0.85, 1.05) * (k === 0 ? 1.12 : 1));
+      }
+      const pea = (x, z, fan) => beast(M.peacock[fan ? 1 : 0], x, z, rnd() * TAU, rr(0.95, 1.15));
+      pea(TEE[0] + TDX * 14 - TDZ * 7, TEE[1] + TDZ * 14 + TDX * 7, 0);
+      { const a = rnd() * TAU, d = HO.green.r + 7; pea(GRN[0] + cos(a) * d, GRN[1] + sin(a) * d, 1); }
+      for (const s of RU) for (let k = 0; k < 2; k++) { const a = rnd() * TAU, d = (s[2] ? 4.5 : 9.5) * (s[4] || 1) + rr(0, 4); pea(s[0] + cos(a) * d, s[1] + sin(a) * d, rnd() < 0.3); }
+      for (let k = 0; k < 4; k++) { alongAt(rr(0.15, 0.9) * tot); const sd = rnd() < 0.5 ? -1 : 1, off = rr(8, 17); pea(P2[0] - HDZ * sd * off, P2[1] + HDX * sd * off, rnd() < 0.25); }
     }
     // boulders: in and beside the streams, most where the water falls
     rseed(33);

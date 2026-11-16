@@ -21,7 +21,7 @@ function bookBuild() {
   bkEl.over.querySelectorAll('div').forEach((d, i) => { d.querySelector('b').textContent = `${i + 1} · ${HOLES[i].name}`; d.querySelector('span').textContent = `Par ${HOLES[i].par}`; d.querySelector('canvas').dataset.w = ''; });
   for (let n = 0; n < HOLES.length; n++) {
     setHole(n);
-    const L = genTerrain(1), N = L.N, K = { MH: L.MH, N, gs: L.gs, ty: new Uint8Array(N * N), haz: [], strm: HO.streams.length ? L.strmA : null, inl: HO.land > 0, houses: L.houses }, gap = HO.trees.gap || (HO.land ? 31 : 26);
+    const L = genTerrain(1), N = L.N, K = { MH: L.MH, N, gs: L.gs, ty: new Uint8Array(N * N), haz: [], strm: HO.streams.length ? L.strmA : null, inl: HO.land > 0, houses: L.houses, ruins: HO.ruins || [] }, gap = HO.trees.gap || (HO.land ? 31 : 26);
     // what covers the ground: 0 rough, 1 sand, 2 marsh, 3 woods (where the planting rule would put trees)
     for (let j = 0, o = 0; j < N; j++) for (let k = 0; k < N; k++, o++) {
       const x = k * K.gs - HW, z = j * K.gs - HW, h = K.MH[o]; if (h < 0) continue;
@@ -107,6 +107,9 @@ function bookDraw(cv, n, green, small) {
     const tag = (t, x, y, col = '#fff8e8') => { const tw = c.measureText(t).width + fs * 0.6; x = clamp(x, tw / 2 + 2, w - tw / 2 - 2); y = clamp(y, fs * 0.8, h - fs * 0.8); c.fillStyle = 'rgba(6,19,26,.78)'; c.beginPath(); c.roundRect(x - tw / 2, y - fs * 0.68, tw, fs * 1.36, fs * 0.3); c.fill(); c.fillStyle = col; c.fillText(t, x, y + fs * 0.04); };
     // houses, where there are any: each a small dark roof
     if (!green && K.houses) { c.fillStyle = 'rgba(86,66,58,.92)'; for (const s of K.houses) { const lx = cos(s[2]), lz = -sin(s[2]); c.save(); c.translate(X(s[0], s[1]), Y(s[0], s[1])); c.rotate(atan2(-(lx * V.dx + lz * V.dz), lx * V.rx + lz * V.rz)); c.fillRect(-V.s * 6, -V.s * 4, V.s * 12, V.s * 8); c.restore(); } }
+    // old tombs and walls: the colour of their stone, a tomb with its dome
+    if (!green && K.ruins.length) for (const s of K.ruins) { const r = V.s * [5, 2.6, 1][s[2]] * (s[4] || 1), lx = cos(s[3]), lz = -sin(s[3]); c.save(); c.translate(X(s[0], s[1]), Y(s[0], s[1])); c.rotate(atan2(-(lx * V.dx + lz * V.dz), lx * V.rx + lz * V.rz));
+      c.fillStyle = 'rgba(128,62,44,.95)'; if (s[2] === 2) c.fillRect(-V.s * 5.6, -V.s * 0.9, V.s * 11.2, V.s * 1.8); else { c.fillRect(-r, -r, 2 * r, 2 * r); c.fillStyle = 'rgba(214,206,190,.95)'; c.beginPath(); c.arc(0, 0, r * 0.68, 0, TAU); c.fill(); } c.restore(); }
     const mine = n === bkCur && started && !holed, bx = mine ? B[0] : TEE[0], bz = mine ? B[2] : TEE[1], tot = APL[APL.length - 1], s0 = mine ? alongOf(bx, bz) : 0;
     if (green) {
       // arrows down the slope, longer where it is steeper

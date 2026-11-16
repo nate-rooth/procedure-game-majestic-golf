@@ -2,9 +2,9 @@
 
 **Golf courses grown by code, played from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
-There are five courses so far, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges; **Longleaf**, an old sandhills course of tall pines, sand and crowned greens; and **Willow Bend**, the friendly course down the street. One more is on the way, among old ruins.
+There are six courses, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges; **Longleaf**, an old sandhills course of tall pines, sand and crowned greens; **Willow Bend**, the friendly course down the street; and **Mor Bagh**, an old course among tombs and thorn scrub, with peacocks and spotted deer.
 
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 177 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 186 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -135,6 +135,31 @@ Par 35, 2,738 yards.
 | ![Front Porch, the first tee](screenshots/park-first.jpg) | ![Duck Pond](screenshots/park-pond.jpg) |
 | ![Along the fourth fairway](screenshots/park-fairway.jpg) | ![Houses by the last hole, their lights coming on](screenshots/park-houses.jpg) |
 
+## Mor Bagh
+
+"The peacock garden": an old course on flat ground in a hot country, laid out among the tombs of five centuries. The fairways are narrow, between walls of thorn trees and scrub, and the air is hazy. A domed tomb of red stone stands behind the third green and a bigger one behind the last; there are small pavilions and lengths of ruined wall beside other holes. Peacocks wander the edges of the fairways (one by every tee, one with its fan up near every green, more round the ruins), and small herds of spotted deer graze in the rough. You will hear the peacocks.
+
+| # | Hole | Par | Yards | |
+|---|---|---|---|---|
+| 1 | Darwaza | 4 | 359 | "The gate": past a ruined wall, to a green with a tomb beyond it |
+| 2 | Kikar | 4 | 365 | "The thorn tree": bending right through the scrub |
+| 3 | Gumbad | 3 | 164 | "The dome": to a green in front of the tomb |
+| 4 | Baoli | 5 | 509 | "The step-well": a long double bend, an old tank of water to the right |
+| 5 | Chital | 4 | 374 | "The spotted deer": uphill a little, the narrowest drive |
+| 6 | Mor | 3 | 166 | "The peacock": three bunkers and a pavilion |
+| 7 | Neem | 4 | 305 | Short and straight under the shade trees |
+| 8 | Shikargah | 4 | 368 | "The hunting ground": a broken wall beside the fairway |
+| 9 | Maqbara | 4 | 376 | "The tomb": home towards the great dome, the sun going down behind it |
+
+Par 35, 2,986 yards.
+
+The animals take no notice of you, and a ball goes through them.
+
+| | |
+|---|---|
+| ![The tomb behind the third green](screenshots/bagh-tomb.jpg) | ![Spotted deer in the shade](screenshots/bagh-deer.jpg) |
+| ![A peacock with its fan up](screenshots/bagh-peacock.jpg) | ![The last green and the great tomb at sunset](screenshots/bagh-home.jpg) |
+
 ## What's on the island
 
 - **The ocean:** waves that run up the beach and slide back, breakers trailing foam over the shallows, the low sun glittering on the water, wet sand that mirrors the sky
@@ -250,13 +275,14 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 - **The ball.** Gravity, drag, lift from backspin and the breeze in flight; bounce, roll and friction by lie on the ground, with the slope pulling it downhill, and backspin that checks it when it lands on a green. Each club's place on the swing bar is worked out from its flight over flat ground, so that the bar reads in distance.
 - **The yardage book.** As the page loads, the lie of the land of all nine holes is worked out on a coarse grid; a page is drawn from that and from the same shapes that make the fairways, greens and bunkers.
 - **Drawing.** WebGPU directly. No game engine or 3D library is used. A frame at High detail is 50 to 200 draw calls and up to about 1.7 million triangles, depending on the hole.
+- **Buildings and animals.** The lighthouse, the houses, the tombs, the peacocks and the deer are built the same way as the trees: a short function makes each one's shape out of boxes, tubes and turned profiles, and the shader paints the rest (windows and doors, courses of stone and a pointed arch, the eyes of a peacock's fan, the spots on a deer) from where on the shape a pixel lies.
 - **Sound** is synthesized live with the Web Audio API.
 
 ## How this was checked
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
 
 What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
