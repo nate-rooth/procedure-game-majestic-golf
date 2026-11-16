@@ -79,14 +79,20 @@ for (let c = 0; c < PUTTER; c++) {
 }
 const speedOf = (c, p) => { const t = clamp(p, 0, 1) * 20, i = min(t | 0, 19); return mix(PCURVE[c][i], PCURVE[c][i + 1], t - i); };
 // sets ball S off from (x, y, z) with club c at `power` (0..1 along the bar) along `yaw`
+const SPLASH = 16, ROUGH_SPIN = 0.62;
 function launch(S, x, y, z, c, power, yaw, lie, pure = 1) {
   S[0] = x; S[1] = y; S[2] = z; S[8] = 0; S[9] = 0;
   if (isPutt(c)) { const v = sqrt(2 * L_D[3] * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
   // Backspin comes from a clean strike off a good lie: full off the tee, fairway and fringe, less out of sand,
   // little out of rough, and less again when the strike was off the sweet spot (pure < 1) or only a short swing
-  S[9] = CLUBS[c][5] * (lie === 0 || lie === 6 ? 0.45 : lie === 4 || lie === 5 ? 0.65 : 1) * pure * (0.6 + 0.4 * power);
+  S[9] = CLUBS[c][5] * (lie === 0 || lie === 6 ? ROUGH_SPIN : lie === 4 || lie === 5 ? 0.65 : 1) * pure * (0.6 + 0.4 * power);
   // from sand and marsh the wedges lose least
-  const C = CLUBS[c], lp = c >= 8 && c < CHIP ? mix(L_P[lie], 1, 0.6) : L_P[lie], v = C[2] * speedOf(c, power) * lp, la = (C[1] + (lie === 4 ? 4 : 0)) * PI / 180;
+  const C = CLUBS[c], wed = c >= 8 && c < CHIP, lp = wed ? mix(L_P[lie], 1, 0.6) : L_P[lie], v = C[2] * speedOf(c, power) * lp;
+  // Out of a bunker a wedge is played as a splash: the face laid open, the ball coming out high on a cushion of sand.
+  // And any club sends it higher still when the ball lies on the upslope of the bunker's face
+  let la = C[1];
+  if (lie === 4) { const sx = sin(yaw), sz = -cos(yaw), up = atan2(gh(x + sx * 0.6, z + sz * 0.6) - gh(x - sx * 0.6, z - sz * 0.6), 1.2); la = min((wed ? min(la + SPLASH, 52) : la + 4) + clamp(up, 0, 0.6) * 40, 66); }
+  la *= PI / 180;
   S[3] = sin(yaw) * cos(la) * v; S[4] = sin(la) * v; S[5] = -cos(yaw) * cos(la) * v; S[6] = 1; S[7] = C[3] * (lie === 0 || lie > 3 ? 0.6 : 1); S[1] += 0.012;
 }
 // plays a shot through without drawing it; leaves the ball's resting place in SB and returns how far it went
@@ -132,7 +138,7 @@ function trPut(always) {
 // stays until the next shot. Yards; feet for anything under 30 yards and for every putt.
 let shOn = true, shHas = false, shClub = '', shPutt = false, shCarry = -1, shTot = 0;
 try { shOn = localStorage.majesticgolfData !== '0'; } catch {}
-const shFmt = (m) => (shPutt || m * YD < 30 ? round(m * YD * 3) + ' ft' : round(m * YD) + ' yd');
+const shFmt = (m) => (shPutt ? round(m * YD * 3) + ' ft' : round(m * YD) + ' yd');   // (the same units as the club in hand: feet for a putt, yards for the rest)
 function shotShow() {
   body.classList.toggle('sd', shOn);
   const sx = $('sxc'); if (!sx) return;
@@ -182,6 +188,13 @@ function setRef() {
   else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simShot(club, m, yaw) < need) lo = m; else hi = m; }
   noCup = false; pRef = lo; arcDirty = true;
 }
+// In a bunker the club for the distance may not have the loft to clear the face. If the shot would stay in the sand
+// the caddie hands over the next more lofted club, as far as the lob wedge
+function clubUp() {
+  setRef(); if (lieNow !== 4) return;
+  const yaw = atan2(tgtX - B[0], -(tgtZ - B[2]));
+  while (club < CHIP - 1) { simShot(club, pRef, yaw); if (surfAt(SB[0], SB[2]) !== 4 || hypot(SB[0] - B[0], SB[2] - B[2]) > 12) return; club++; setRef(); }
+}
 function setClub(c) { if (swPh) return; if (c < topClub()) note('The driver is for tee shots only'); club = clamp(c, topClub(), CLUBS.length - 1); setRef(); hudText(); }
 // Sizes up the shot: the pin if it is in reach. If not, the spot a good drive would reach along the line of play,
 // brought back until the ball would come to rest there on dry land. Then the club and the swing for it.
@@ -189,10 +202,10 @@ function caddie() {
   lieNow = surfAt(B[0], B[2]); pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   const reach = CLUBS[topClub()][4] / YD * L_P[lieNow] * 0.95, s0 = alongOf(B[0], B[2]), tot = APL[APL.length - 1];
   tgtX = PIN[0]; tgtZ = PIN[1]; tgtD = pinD;
-  if (pinD <= reach) { club = pickClub(); setRef(); return; }
+  if (pinD <= reach) { club = pickClub(); clubUp(); return; }
   for (let r = reach; r > 50; r -= 16) {
     alongAt(min(s0 + r, tot)); tgtX = P2[0]; tgtZ = P2[1]; tgtD = hypot(tgtX - B[0], tgtZ - B[2]);
-    club = pickClub(); setRef();
+    club = pickClub(); clubUp();
     simShot(club, pRef, atan2(tgtX - B[0], -(tgtZ - B[2])));
     if (!simWet && gh(tgtX, tgtZ) > 0.5 && wdist(tgtX, tgtZ) > 13 && wdist(SB[0], SB[2]) > 8) break;
   }
@@ -415,7 +428,8 @@ function hudText() {
   // the club and how far a full swing carries it; how far the pin is, how much higher or lower, and the lie
   hEl.cn.textContent = CLUBS[club][0] + ' · ' + CLUBS[club][4] + (isPutt(club) ? ' ft' : ' yd');
   const dh = round((gh(PIN[0], PIN[1]) - B[1] + BR) / 0.3048);
-  hEl.cd.textContent = (pinD < 30 ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && !isPutt(club) ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (onTee() ? 'Tee' : LIES[lieNow]);
+  // (in the units of the club in hand, so the two numbers can be set against each other: feet for a putter, yards for the rest)
+  hEl.cd.textContent = (isPutt(club) ? (pinD * YD * 3).toFixed(0) + ' ft' : (pinD * YD).toFixed(0) + ' yd') + ' to the pin · ' + (abs(dh) >= 3 && !isPutt(club) ? abs(dh) + ' ft ' + (dh > 0 ? 'uphill' : 'downhill') + ' · ' : '') + (onTee() ? 'Tee' : LIES[lieNow]);
   if (!swPh) hEl.pf.style.transform = 'scaleX(0)';
 }
 // where the pin and the ball are on screen, and which way the wind blows as seen from here

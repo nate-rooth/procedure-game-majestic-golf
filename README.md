@@ -88,6 +88,12 @@ You stand behind the ball. **Where you look is where you aim**: a dashed line on
 
 **Backspin.** A cleanly struck wedge checks on the green and stays where it lands, within a yard or two; a 7 iron runs on about 8 yards and a long iron more. Spin needs a clean strike off a good lie: out of rough or sand, or struck off the sweet spot, the ball comes out with less of it and runs. Off the green nothing checks much, and the chip is the club that is meant to run.
 
+**Out of the rough** a wedge flies about a tenth shorter than the bar says and runs 5 to 10 yards where it would have checked, so it finishes at about the bar's distance all the same; land it short and let it run.
+
+**Out of a bunker** a wedge is played as a splash: it comes out high (some 45 to 50 degrees, and steeper again when the ball lies on the upslope of the face), so it clears the wall of even a deep pot bunker, and it goes about nine tenths of the bar's distance with a sand wedge and eight tenths with a lob wedge. An iron comes out low, as it does off grass: from under a tall face it will bury itself in the wall. If the club for the distance would not get out, the one suggested is the next that will.
+
+**Distances** are in yards for every club but the putter, and with the putter in hand they are in feet, on the bar and to the pin alike, so the two numbers can always be set against each other.
+
 **Shot data.** A small readout under the wind shows the club you last played, how far the ball carried before it first came down, and how far it went in all. It counts up while the ball is moving and stays until your next shot, which makes it the way to learn your distances. `T` switches it off and on (on a touch screen, tap it); the choice is remembered.
 
 Judging the shot is yours. The display tells you what a caddie would: how far the pin is, how much higher or lower it stands, what the ball is lying on, how the wind blows, and how far each club carries over flat ground in still air. Allowing for the wind, the slope and the lie, and choosing where on the bar to stop, is the game.
