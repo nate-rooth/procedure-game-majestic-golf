@@ -233,6 +233,11 @@ const golfBusy = () => gMode === 2;
 // (the marker takes 1.3 seconds to the top, slow enough to pick out a half swing or a short putt, and 1.1 to come
 // back down)
 const SW_UP = 1 / 1.3, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
+// No two swings have quite the same tempo. Each one draws its own pace for the way up and, separately, for the way
+// down: within SW_VAR of the usual from a good lie, and more from a poor one, where a swing is harder to repeat
+// (about a fifth either way from rough, a quarter from sand). The pace holds steady through that part of the swing.
+const SW_VAR = 0.12;
+let swK1 = 1, swK2 = 1;
 let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 power still to be set, 2 coming down to the strike; where the marker is; the power set
 let swDir = 1, swHold = 0;             // while the power is being set: which way the marker runs, and its rest at the far end
 const SW_REST = 0.14;
@@ -244,9 +249,9 @@ function swingTap() {
   if (gMode !== 1 || glT < 1) return;
   // the marker has moved on since the last frame was drawn: count that in, so a tap is judged by when it was made
   let lag = (performance.now() - F[LAST]) / 1000; if (!(lag > 0 && lag < 0.05)) lag = 0;
-  if (swPh === 0) { swPh = 1; swU = 0; swP = 0; swDir = 1; swHold = 0; }
-  else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * SW_UP * swDir, 0.04, 1); swU = swP; swPh = 2; }
-  else { strike(swP, swU - lag * SW_DN); return; }
+  if (swPh === 0) { const v = SW_VAR + L_S[lieNow] * 4; swPh = 1; swU = 0; swP = 0; swDir = 1; swHold = 0; swK1 = 1 + (Math.random() * 2 - 1) * v; swK2 = 1 + (Math.random() * 2 - 1) * v; }
+  else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * SW_UP * swK1 * swDir, 0.04, 1); swU = swP; swPh = 2; }
+  else { strike(swP, swU - lag * SW_DN * swK2); return; }
   swingShow();
 }
 // the ball is struck with power p (0..1); e is how far from the line the marker was (0 = on it, + early, - late)
@@ -351,10 +356,10 @@ function golfTick(dt) {
   if (swPh === 1) {
     // up to the far end, a short rest there, and back: the power is whatever the second tap finds
     if (swHold > 0) { if ((swHold -= dt) <= 0) swDir = -1; }
-    else { swU += dt * SW_UP * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
+    else { swU += dt * SW_UP * swK1 * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
     if (swPh) swingShow();
   }
-  else if (swPh === 2) { swU -= dt * SW_DN; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
+  else if (swPh === 2) { swU -= dt * SW_DN * swK2; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
   if (gMode === 2) {
     shotT += dt;
     if (B[6]) {
