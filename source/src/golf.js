@@ -223,14 +223,19 @@ function golfRoam() { if (gMode === 1 || gMode === 3) { swingCancel(); glT = 1; 
 const golfBusy = () => gMode === 2;
 
 // ---------------------------------------------------------------- the swing: three taps
-// Tap once and the marker runs up the bar: the backswing. Tap again to set the power where it stands (left alone
-// it turns at the top, a full swing; half way up is half the club's carry). Then it runs back down: tap a third time as it crosses the line it started
-// from. On the line the shot flies straight. Early, and the face is still open: the ball slides right. Late, and it
-// has closed: the ball turns left. Not at all, and it is a weak pull.
+// Three taps, always. The first starts the marker up the bar: the backswing. The second sets the power where the
+// marker stands (half way up is half the club's carry). Nothing sets it for you: at the far end the marker rests for
+// a moment, which is the time to tap for a full swing, then runs back still waiting, and if it gets all the way back
+// untapped the swing is called off with no stroke played. After the second tap the marker runs down to the line it
+// started from, and the third tap, as it crosses, is the strike. On the line the shot flies straight. Early, and the
+// face is still open: the ball slides right. Late, and it has closed: the ball turns left. Not at all, and it is a
+// weak pull.
 // (the marker takes 1.3 seconds to the top, slow enough to pick out a half swing or a short putt, and 1.1 to come
 // back down)
 const SW_UP = 1 / 1.3, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
-let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 going up, 2 coming down; where the marker is; the power set
+let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 power still to be set, 2 coming down to the strike; where the marker is; the power set
+let swDir = 1, swHold = 0;             // while the power is being set: which way the marker runs, and its rest at the far end
+const SW_REST = 0.14;
 const barX = (u) => 14 + u * 86 + '%';
 const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];
 function swingShow() { hEl.pk.style.left = barX(swU); hEl.pf.style.transform = `scaleX(${swPh === 2 ? swP : swPh ? max(swU, 0) : 0})`; hEl.ph.textContent = SWT[swPh]; }
@@ -239,8 +244,8 @@ function swingTap() {
   if (gMode !== 1 || glT < 1) return;
   // the marker has moved on since the last frame was drawn: count that in, so a tap is judged by when it was made
   let lag = (performance.now() - F[LAST]) / 1000; if (!(lag > 0 && lag < 0.05)) lag = 0;
-  if (swPh === 0) { swPh = 1; swU = 0; swP = 0; }
-  else if (swPh === 1) { swP = clamp(swU + lag * SW_UP, 0.04, 1); swU = swP; swPh = 2; }
+  if (swPh === 0) { swPh = 1; swU = 0; swP = 0; swDir = 1; swHold = 0; }
+  else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * SW_UP * swDir, 0.04, 1); swU = swP; swPh = 2; }
   else { strike(swP, swU - lag * SW_DN); return; }
   swingShow();
 }
@@ -343,7 +348,12 @@ function golfTick(dt) {
   if (!started) return;
   // the swing marker: up to the top (where it turns by itself), then down through the line and a little beyond
   if (swPh && gMode !== 1) swingCancel();
-  if (swPh === 1) { swU += dt * SW_UP; if (swU >= 1) { swU = swP = 1; swPh = 2; } swingShow(); }
+  if (swPh === 1) {
+    // up to the far end, a short rest there, and back: the power is whatever the second tap finds
+    if (swHold > 0) { if ((swHold -= dt) <= 0) swDir = -1; }
+    else { swU += dt * SW_UP * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
+    if (swPh) swingShow();
+  }
   else if (swPh === 2) { swU -= dt * SW_DN; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
   if (gMode === 2) {
     shotT += dt;

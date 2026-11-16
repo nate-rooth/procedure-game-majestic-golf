@@ -3,7 +3,7 @@
 **Nine holes on a barrier island, from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
 The course is in the spirit of the lowcountry ocean courses: tees on old dunes, greens tucked in behind the foredune with the Atlantic beyond, carries over tidal inlets, creeks and sandy waste, salt marsh on the inland side.
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 139 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 140 KB HTML file**. Each hole is its own stretch of the island, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -68,10 +68,10 @@ You stand behind the ball. **Where you look is where you aim**: a dashed line on
 
 Judging the shot is yours. The display tells you what a caddie would: how far the pin is, how much higher or lower it stands, what the ball is lying on, how the wind blows, and how far each club carries over flat ground in still air. Allowing for the wind, the slope and the lie, and choosing where on the bar to stop, is the game.
 
-**Three taps make a swing**, as in the classic golf games:
+**Three taps make a swing**, always three, as in the classic golf games:
 
 1. **Tap** and the marker runs up the bar: the backswing.
-2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes 1.3 seconds to reach the far end. Left alone, it turns at the top for a full swing.
+2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes 1.3 seconds to reach the far end. For a full swing, tap as it reaches the far end, where it rests for a moment. Nothing is set for you: left alone, the marker runs back, still waiting for this tap, and if it gets all the way back the swing is called off with no stroke played.
 3. The marker runs back down. **Tap once more as it crosses the line** it started from. On the line, in the pale band, the shot flies straight. Early and it slides right; late and it turns left; the further off, the more it bends and the less it carries, most of all with the long clubs and from a poor lie. No third tap at all is a weak pull.
 
 A line of text tells you how you struck it. Once the swing has begun the aim is fixed.
