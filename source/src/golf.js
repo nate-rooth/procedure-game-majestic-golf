@@ -200,9 +200,9 @@ const golfBusy = () => gMode === 2;
 // it turns at the top, a full swing; half way up is half the club's carry). Then it runs back down: tap a third time as it crosses the line it started
 // from. On the line the shot flies straight. Early, and the face is still open: the ball slides right. Late, and it
 // has closed: the ball turns left. Not at all, and it is a weak pull.
-// (the marker takes a little over two seconds to the top, so a half swing or a short putt can be picked out, and
-// about one to come back down)
-const SW_UP = 0.46, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
+// (the marker takes 1.3 seconds to the top, slow enough to pick out a half swing or a short putt, and 1.1 to come
+// back down)
+const SW_UP = 1 / 1.3, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
 let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 going up, 2 coming down; where the marker is; the power set
 const barX = (u) => 14 + u * 86 + '%';
 const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];

@@ -69,7 +69,7 @@ Judging the shot is yours. The display tells you what a caddie would: how far th
 **Three taps make a swing**, as in the classic golf games:
 
 1. **Tap** and the marker runs up the bar: the backswing.
-2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes a little over two seconds to reach the far end, so a half swing is easy to pick out. Left alone, it turns at the top for a full swing.
+2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes 1.3 seconds to reach the far end. Left alone, it turns at the top for a full swing.
 3. The marker runs back down. **Tap once more as it crosses the line** it started from. On the line, in the pale band, the shot flies straight. Early and it slides right; late and it turns left; the further off, the more it bends and the less it carries, most of all with the long clubs and from a poor lie. No third tap at all is a weak pull.
 
 A line of text tells you how you struck it. Once the swing has begun the aim is fixed.
