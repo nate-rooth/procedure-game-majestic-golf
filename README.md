@@ -284,6 +284,8 @@ The game was built and tested in a headless Chromium with **software** WebGPU, w
 
 What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
 
+With all six courses in, the robot played all 54 holes in one sitting and holed out on every one: 32, 32, 31, 34, 26 and 29 strokes against pars of 33, 34, 34, 35, 35 and 35.
+
 What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
 ## Make it your own
@@ -303,8 +305,8 @@ Address switches: `?course=1` or `?course=2` opens on that course, `?hole=1` to 
 | File | What's inside |
 |---|---|
 | [`source/src/holes.js`](source/src/holes.js) | The courses: each hole a few lines of numbers, each course a few more for its plants, weather and wind. **The place to start: change a hole or add one.** |
-| [`source/src/terrain.js`](source/src/terrain.js) | How a hole's numbers become land: shores, dunes, marsh, creeks, tee, fairway, green and bunkers |
-| [`source/src/flora.js`](source/src/flora.js) | How each tree and grass is grown, and where everything stands |
+| [`source/src/terrain.js`](source/src/terrain.js) | How a hole's numbers become land: by the sea, shores, dunes, marsh and creeks; inland, slopes, ridges, cliffs, lakes and streams; then the tee, fairway, green and bunkers |
+| [`source/src/flora.js`](source/src/flora.js) | How each tree and grass is grown, how each house, tomb, peacock and deer is built, and where everything stands |
 | [`source/src/golf.js`](source/src/golf.js) | The ball, the clubs, the swing, the shot camera and the score |
 | [`source/src/book.js`](source/src/book.js) | The yardage book: hole maps, distances and greens |
 | [`source/src/shaders.js`](source/src/shaders.js) | The look: light, sky, clouds, sea, sand, turf, foliage (WGSL shader code) |
@@ -317,10 +319,12 @@ Address switches: `?course=1` or `?course=2` opens on that course, `?hole=1` to 
 
 Some easy first tweaks:
 
-- **Sun colour:** `SUNC` in `shaders.js`
+- **Sun colour:** `sunc` in `shaders.js`
 - **Haze and brightness:** `FA` in `shaders.js`, `EXPO` and `RAYS` in `main.js`
 - **The sun's path through the round:** `sunOf` in `holes.js`; a hole's breeze: its `wind`
-- **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`) in `holes.js`
+- **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`, `crown`) in `holes.js`
+- **A course's look and weather:** its entry in `COURSES` in `holes.js`: which trees, how much cloud and haze, how dry, how firm, how high the sun gets
+- **Streams, cliffs, lakes, ruins:** a hole's `streams`, `ledges`, `basins` and `ruins` in `holes.js`
 - **How far each club goes and how much it spins:** the `CLUBS` table in `golf.js`
 - **How fast the swing marker moves:** `SW_UP` and `SW_DN` in `golf.js`
 - **How fast the green is:** the fourth number of `L_D` in `golf.js`
