@@ -2,9 +2,9 @@
 
 **Golf courses grown by code, played from sunrise to sunset, right in your browser. The scenery is the point; the golf is something to do while you are there.**
 
-There are three courses so far, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; and **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges. More are on the way: a sandhills course, a neighbourhood course, and one among old ruins.
+There are four courses so far, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges; and **Longleaf**, an old sandhills course of tall pines, sand and crowned greens. More are on the way: a neighbourhood course, and one among old ruins.
 
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 165 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 170 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -86,6 +86,31 @@ A ball in a stream is a ball in the water, as in a lake. Uphill and downhill mat
 |---|---|
 | ![The Falls from its tee](screenshots/mtn-falls.jpg) | ![The green of First Light, above the lake](screenshots/mtn-first.jpg) |
 | ![Cascade: the drop shot from the cliff top](screenshots/mtn-cascade.jpg) | ![Homeward, into the setting sun](screenshots/mtn-home.jpg) |
+
+## Longleaf
+
+An old sandhills course, and the hard one. The land rolls gently under tall longleaf pines. There is no rough: beside every fairway lies bare sand with tufts of wiregrass and drifts of pine straw, and small scrub oaks in their autumn colour. The fairways are wide. The greens are the test: each is crowned like an upturned saucer, highest in the middle and falling away off every edge, and round each is a bank of close-mown turf with nothing to stop a ball. A shot that is a little long, short or wide runs off and away, and the one back has to be played up onto the crown.
+
+| # | Hole | Par | Yards | |
+|---|---|---|---|---|
+| 1 | Pine Straw | 4 | 383 | A wide, gentle start between the pines, to the first of the crowned greens |
+| 2 | Crossroads | 4 | 388 | Bending right round a stretch of sand, the green set across the line |
+| 3 | Turtleback | 3 | 178 | Over sand to a green domed like a turtle's back |
+| 4 | Longleaf | 5 | 518 | A long double bend through the tallest trees, bunkers at every turn |
+| 5 | The Rise | 4 | 384 | Steadily uphill to a green on the highest ground |
+| 6 | Mill Pond | 3 | 198 | Down across the only water on the course |
+| 7 | Deception | 4 | 324 | Short, with the smallest and steepest green: easy to reach, hard to stay on |
+| 8 | The Narrows | 4 | 375 | The tightest drive, pines close on both sides |
+| 9 | Homecoming | 4 | 391 | Gently up and into the evening sun |
+
+Par 35, 3,139 yards.
+
+The ground is firm, so the ball runs further here than anywhere else, on the fairways and on the greens. The bank round a green plays as fringe: you can putt from it, and it is often the best way back up.
+
+| | |
+|---|---|
+| ![Pine Straw, the first tee at sunrise](screenshots/pine-first.jpg) | ![Mill Pond](screenshots/pine-pond.jpg) |
+| ![The last green](screenshots/pine-home.jpg) | ![Turtleback in the yardage book: the lines and arrows show the crown](screenshots/pine-book.jpg) |
 
 ## What's on the island
 
@@ -208,7 +233,7 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
 
 What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 

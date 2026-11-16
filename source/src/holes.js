@@ -239,6 +239,46 @@ const C_MTN = [
     green: { c: [-158, 36], r: 13, s: [0.13, 2.8, 0.07, 1.4], h: 28, tilt: [0.012, 0.004], und: [0.14, 0.23, 0.27, 1.9, 0.5] }, pin: [-161, 38],
     bunk: [[60, -10, 4.2, 1], [-30, -22, 4, 2.2], [-140, 22, 3.8, 0.4], [-166, 52, 3.8, 3.5], [-150, 54, 3.4, 5]], wind: [-0.9, 0.2, 2] },
 ];
+// Longleaf: an old sandhills course. Gently rolling sand under tall pines. No rough: beside the fairway there is
+// sand and wiregrass. The greens are crowned, and the close-mown banks round them carry a ball away.
+const C_PINE = [
+  { name: 'Pine Straw', par: 4, seed: 50, mt: { gx: 0.008 },
+    tee: [-188, -58, 9.5], fair: [[-128, -48, 18, 9], [-40, -26, 19, 9], [48, -2, 17, 10.5], [98, 14, 14, 11.5]],
+    green: { c: [150, 32], r: 12.5, s: [0.11, 0.6, 0.06, 2], h: 12.4, tilt: [-0.006, 0.004], und: [0.08, 0.24, 0.26, 0.4, 1.1], crown: 0.50, sur: 8 }, pin: [152, 30],
+    bunk: [[-30, -2, 4.2, 1], [60, -24, 4.4, 2.3], [132, 16, 3.8, 0.5], [160, 52, 3.8, 3.2]], waste: [[-150, -20, -70, 6, 9], [20, -40, 100, -18, 9]], wind: [0.6, 0.5, 2.2] },
+  { name: 'Crossroads', par: 4, seed: 51, mt: { gz: 0.006 },
+    tee: [-180, 90, 11.5], fair: [[-122, 78, 17, 11], [-40, 52, 18, 10], [36, 6, 16, 9.5], [78, -40, 14, 10]],
+    green: { c: [112, -88], r: 12, s: [0.12, 1.9, 0.07, 0.5], h: 11.2, tilt: [0.006, 0.006], und: [0.08, 0.26, 0.23, 1.2, 0.3], crown: 0.55, sur: 9 }, pin: [110, -85],
+    bunk: [[-30, 30, 4.4, 0.5], [18, 36, 4.2, 2], [96, -104, 3.8, 4], [130, -78, 3.8, 1.2]], waste: [[-60, 22, 20, -24, 11], [60, 20, 110, -30, 9]], wind: [0.3, -0.7, 2.5] },
+  { name: 'Turtleback', par: 3, seed: 52,
+    tee: [-78, -38, 11.5],
+    green: { c: [76, 14], r: 11, s: [0.1, 2.4, 0.06, 1], h: 12, tilt: [0.004, 0.006], und: [0.06, 0.27, 0.25, 0.9, 2], crown: 0.69, sur: 10 }, pin: [78, 12],
+    bunk: [[52, -6, 3.8, 1], [66, 36, 3.6, 3], [100, 4, 3.6, 5]], waste: [[-50, -30, 30, -4, 16]], wind: [-0.4, -0.6, 2] },
+  { name: 'Longleaf', par: 5, seed: 53, mt: { gz: 0.012 },
+    tee: [-190, -150, 8], fair: [[-135, -132, 17, 8.5], [-52, -96, 18, 9.5], [28, -34, 17, 10.5], [58, 38, 16, 11.5], [22, 102, 14, 12.5]],
+    green: { c: [-36, 146], r: 12.5, s: [0.12, 0.3, 0.07, 3], h: 14, tilt: [0.005, -0.008], und: [0.08, 0.25, 0.27, 2.2, 0.7], crown: 0.52, sur: 9 }, pin: [-38, 148],
+    bunk: [[-70, -80, 4.4, 1], [0, -66, 4.2, 2.5], [76, 4, 4.2, 0.3], [34, 62, 4, 4], [-20, 128, 3.8, 1.6], [-52, 158, 3.6, 3]], waste: [[-110, -92, -30, -56, 10], [80, -10, 84, 70, 9]], wind: [0.5, -0.5, 2.6] },
+  { name: 'The Rise', par: 4, seed: 54, mt: { gz: 0.03, h0: 11 },
+    tee: [176, -140, 7.5], fair: [[128, -104, 16, 8.5], [64, -36, 17, 10.5], [14, 36, 16, 13], [-12, 84, 13, 14.5]],
+    green: { c: [-40, 132], r: 12, s: [0.12, 1.2, 0.07, 2.5], h: 16.2, tilt: [-0.006, -0.008], und: [0.08, 0.24, 0.26, 0.2, 1.5], crown: 0.55, sur: 9 }, pin: [-42, 130],
+    bunk: [[96, -48, 4.2, 1], [36, -20, 4.2, 2.6], [-18, 56, 4, 4.2], [-58, 122, 3.8, 0.6], [-26, 150, 3.6, 2.2]], waste: [[110, -120, 40, -40, 9]], wind: [0.8, 0.3, 3] },
+  { name: 'Mill Pond', par: 3, seed: 55, mt: { h0: 9, cor: 0 }, basins: [[-6, 4, 40, 0.11]],
+    tee: [-98, 22, 8.5],
+    green: { c: [80, -12], r: 12, s: [0.12, 2, 0.07, 0], h: 5.4, tilt: [-0.006, 0.004], und: [0.07, 0.26, 0.24, 1.5, 0.2], crown: 0.47, sur: 8 }, pin: [78, -10],
+    bunk: [[58, -30, 3.8, 1], [96, 6, 3.6, 2]], wind: [-0.8, -0.3, 1.6] },
+  { name: 'Deception', par: 4, seed: 56, mt: { gx: 0.006 },
+    tee: [-170, -20, 10.5], fair: [[-112, -14, 17, 10], [-36, 2, 16, 10], [30, 22, 14, 11], [78, 36, 13, 12]],
+    green: { c: [118, 46], r: 10.5, s: [0.1, 0.9, 0.06, 3.2], h: 13.4, tilt: [0.004, -0.004], und: [0.06, 0.25, 0.25, 2.6, 1], crown: 0.76, sur: 10 }, pin: [120, 44],
+    bunk: [[-20, -16, 4.2, 1], [10, 34, 4.2, 2], [56, 10, 4, 0.5], [100, 60, 3.8, 3.3], [134, 34, 3.6, 5]], waste: [[-80, 16, 0, 30, 9]], wind: [0.7, -0.4, 2.4] },
+  { name: 'The Narrows', par: 4, seed: 57,
+    tee: [150, 130, 12.5], fair: [[100, 98, 13, 12], [34, 52, 13, 11], [-36, 6, 13, 10.5], [-86, -28, 12, 10.5]],
+    green: { c: [-134, -62], r: 11.5, s: [0.12, 1.5, 0.07, 0.8], h: 11.6, tilt: [0.004, 0.006], und: [0.08, 0.25, 0.27, 0.6, 2.4], crown: 0.55, sur: 8 }, pin: [-136, -60],
+    bunk: [[10, 20, 4, 1], [-60, 8, 4, 2.6], [-146, -44, 3.6, 4], [-118, -76, 3.6, 0.8]], trees: { k: 1.6, gap: 24 }, wind: [-0.6, -0.5, 1.8] },
+  { name: 'Homecoming', par: 4, seed: 58, mt: { gx: -0.012 },
+    tee: [188, -40, 9], fair: [[130, -34, 18, 9.5], [40, -20, 19, 10.5], [-50, -2, 18, 11.5], [-108, 12, 14, 12.5]],
+    green: { c: [-162, 28], r: 13, s: [0.12, 2.8, 0.06, 1.4], h: 14, tilt: [0.006, 0.002], und: [0.08, 0.23, 0.27, 1.9, 0.5], crown: 0.50, sur: 9 }, pin: [-164, 30],
+    bunk: [[70, -44, 4.4, 1], [-10, 6, 4.2, 2.2], [-140, 14, 3.8, 0.4], [-170, 46, 3.8, 3.5], [-150, 46, 3.4, 5]], waste: [[100, -6, 0, 12, 9]], wind: [-0.9, 0.2, 2.4] },
+];
 
 // ---------------------------------------------------------------- the courses, and what sets each apart
 // th: what the shaders are told [cloud cover, how grey the light, how dry the turf, 0]; def: what its holes take
@@ -256,6 +296,10 @@ const COURSES = [
     def: { land: 1, bunkD: 0.75, trees: { k: 1.4 } }, say: ['Raising the ridges', 'Planting the forest'],
     models: ['maple', 'hemlock', 'pine', 'myrtle', 'rock', 'snag', 'log'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.6, pelicans: 0,
     mix: { ham: [['hemlock', 1]], dune: [['maple', 1]], up: [['maple', 0.86], ['pine', 1]] } },
+  { name: 'Longleaf', about: 'An old sandhills course of pines and crowned greens', holes: C_PINE, th: [0.16, 0, 0.42, 1], sunArc: 0.4, sunLow: [0.27, 0.18], ridge: 0.1,
+    firm: 0.8, def: { land: 1, sandy: 1, bunkD: 0.7, mt: { h0: 10, amp: 2.6, f: 0.0065, cor: 0.8, cw: [16, 55], rim: 5, rim0: 150, floor: 1.5 }, trees: { k: 0.95, gap: 30 } }, say: ['Shaping the sandhills', 'Planting longleaf pines and wiregrass'],
+    models: ['pine', 'blackjack', 'myrtle', 'snag', 'log'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.8, pelicans: 0,
+    mix: { ham: [['pine', 1]], dune: [['pine', 1]], up: [['pine', 0.86], ['blackjack', 1]] } },
 ];
 // the course being played: CN its number, HOLES its holes, TH what sets it apart
 let CN = 0, HOLES = C_SEA, TH = COURSES[0];

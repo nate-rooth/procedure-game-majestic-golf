@@ -182,7 +182,8 @@ const S_SKY = S_NZ + /*wgsl*/`
 fn ridges(c0: vec3f, rd: vec3f) -> vec3f {
   var c = c0; let hx = normalize(rd.xz + vec2f(1e-5, 0.)); let fc = fogc(rd); let sd = g.fogp.z;
   for (var k = 0; k < 3; k++) { let f = f32(k);
-    let h = .095 - .030 * f + (.19 - .035 * f) * (fbm(vec3f(hx * (2.3 + f * 1.6), sd + f * 9.), 4) - .5) + .0035 * vn(vec3f(hx * (36. + 30. * f), f));
+    // (g.lake.w: how high the far country stands. Mountains at 1; a low line of woods at a tenth of that)
+    let h = (.095 - .030 * f + (.19 - .035 * f) * (fbm(vec3f(hx * (2.3 + f * 1.6), sd + f * 9.), 4) - .5)) * g.lake.w + .0035 * vn(vec3f(hx * (36. + 30. * f), f));
     c = mix(c, mix(fc, vec3f(.030, .058, .080), .20 + .21 * f), ss(h + .003, h, rd.y)); }
   return c;
 }
@@ -228,11 +229,12 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let inl = g.th.w; let sdw = mix(-9., (gm.g - .5) * 8., inl);
   alb = mix(alb, mix(vec3f(.060, .048, .034), vec3f(.125, .140, .046), sat(.35 + B.b * .9)), gm.g * (1. - inl));
   // inland: fallen leaves under the trees; gravel and wet stone along a stream
-  alb = mix(alb, mix(vec3f(.070, .046, .024), vec3f(.150, .086, .030), B.a) * (.7 + .6 * A.b), inl * ss(.3, .75, gm.r) * .8);
   alb = mix(alb, mix(vec3f(.060, .058, .055), vec3f(.185, .175, .160), C.b), ss(-1.5, -.3, sdw + (B.b - .5) * .8));
   let sd = ss(.38, .62, gm.b + (B.b - .5) * .4 + (C.a - .5) * .2);
   let sandc = mix(vec3f(.33, .265, .185), vec3f(.47, .40, .29), sat(A.a * .6 + C.b * .7 - .1));
-  alb = mix(alb, sandc, sd);
+  alb = mix(alb, sandc * mix(vec3f(1.), vec3f(.80, .75, .66), inl), sd);   // (inland sand is greyer than a beach)
+  // inland: fallen leaves under the trees; over sand, pine straw, in drifts everywhere and thick under the pines
+  alb = mix(alb, mix(vec3f(.070, .046, .024), vec3f(.150, .086, .030), B.a) * (.7 + .6 * A.b), inl * max(ss(.3, .75, gm.r) * .8, sd * ss(.42, .66, A.a + (B.b - .5) * .5) * .7));
   // bare rock where the ground is too steep to hold soil: cliffs and crags, banded like the strata they are cut from
   let rock = ss(.80, .64, n0.y) * (1. - sd);
   alb = mix(alb, mix(vec3f(.085, .082, .080), vec3f(.235, .220, .200), sat(.5 + .5 * sin(i.wp.y * 2.6 + A.b * 7.) * .7 + (B.b - .5))) * mix(vec3f(1.), vec3f(.52, .50, .47), g.th.w), rock);   // (mountain rock is dark)
@@ -309,7 +311,8 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   // a level of detail that is only fading its foliage in or out (negative fade) draws no trunk
   if (i.c.w < 0.) { sc = 0.; }
   let l = qrot(i.b, i.p * sc);
-  let w = i.a.xyz + l + tsway(i.a.xyz, l.y);
+  // (trees sway in the wind; things that were built, and animals, do not)
+  let w = i.a.xyz + l + tsway(i.a.xyz, l.y) * select(1., 0., (u32(i.c.y + .5) & 15u) > 7u);
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
   return o;

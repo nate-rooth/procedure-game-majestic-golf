@@ -52,7 +52,7 @@ function ballStep(S, dt) {
     const g = gh(S[0], S[2]);
     if (wetAt(S[0], S[2], g)) { S[6] = 0; return 2; }
     const dx = (gh(S[0] + 0.3, S[2]) - gh(S[0] - 0.3, S[2])) / 0.6, dz = (gh(S[0], S[2] + 0.3) - gh(S[0], S[2] - 0.3)) / 0.6;
-    const dec = L_D[surfAt(S[0], S[2])], sp = sqrt(S[3] * S[3] + S[5] * S[5]);
+    const dec = L_D[surfAt(S[0], S[2])] * (TH.firm || 1), sp = sqrt(S[3] * S[3] + S[5] * S[5]);   // (a firm course lets the ball run)
     // the slope pulls it downhill; the grass slows it
     let ax = -7 * dx, az = -7 * dz;
     if (sp < dec * dt * 2 && sqrt(ax * ax + az * az) < dec || S[8] > 45) { S[3] = S[4] = S[5] = 0; S[6] = 0; S[1] = g + BR; return 4; }
@@ -82,7 +82,7 @@ const speedOf = (c, p) => { const t = clamp(p, 0, 1) * 20, i = min(t | 0, 19); r
 const SPLASH = 16, ROUGH_SPIN = 0.62;
 function launch(S, x, y, z, c, power, yaw, lie, pure = 1) {
   S[0] = x; S[1] = y; S[2] = z; S[8] = 0; S[9] = 0;
-  if (isPutt(c)) { const v = sqrt(2 * L_D[3] * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
+  if (isPutt(c)) { const v = sqrt(2 * L_D[3] * (TH.firm || 1) * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
   // Backspin comes from a clean strike off a good lie: full off the tee, fairway and fringe, less out of sand,
   // little out of rough, and less again when the strike was off the sweet spot (pure < 1) or only a short swing
   S[9] = CLUBS[c][5] * (lie === 0 || lie === 6 ? ROUGH_SPIN : lie === 4 || lie === 5 ? 0.65 : 1) * pure * (0.6 + 0.4 * power);

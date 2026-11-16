@@ -150,6 +150,7 @@ function genBroad(H, P) {
   return { tubes, cards, perch, r: r0, h: H, cr: (P.dead ? 1.5 : cr) * wd, cb: P.dead ? H : max(cbm, 2), trunk };
 }
 const MAPLE = { r0k: 0.021, trunk: [0.36, 0.5], spread: 0.78, levels: 3, leaf: 2.1, dens: 3.0, fill: 0.95, crook: 0.14 };   // a tall forest hardwood
+const SCRUBOAK = { r0k: 0.03, trunk: [0.3, 0.42], spread: 0.95, levels: 3, leaf: 1.5, dens: 3.2, fill: 0.7, crook: 0.3 };   // a small crooked oak of dry sand
 const OAK = { r0k: 0.034, trunk: [0.2, 0.28], spread: 1.0, levels: 3, leaf: 1.9, dens: 3.3, fill: 0.85, crook: 0.2, wide: 1.5 };
 const SNAG = { r0k: 0.022, trunk: [0.7, 0.9], spread: 0.95, levels: 2, crook: 0.25, dead: 1 };
 // a thorn tree, bent over by the wind off the sea; gorse, low and dense
@@ -283,6 +284,7 @@ function makeModels() {
     maple: () => reg(5, (i) => bake(genBroad(mix(12, 18, (i + rnd()) / 5), MAPLE), 3, 14, 'maple', TL)),
     hemlock: () => reg(3, (i) => bake(genPine(mix(12, 19, (i + rnd()) / 3), { cb: 0.13, n: 24, tap: 0.86, len: 1.1, droop: 1 }), 2, 15, 'hemlock', TL)),
     rock: () => reg(4, () => bake(genRock(), 5, 0, 'rock', ML)),
+    blackjack: () => reg(4, (i) => bake(genBroad(mix(4.5, 8, (i + rnd()) / 4), SCRUBOAK), 3, 14, 'blackjack', TL)),
     flag: () => [bake(genFlag(), 8, 12, 'flag', ALL)],
     marker: () => [bake(genMarker(), 9, 0, 'marker', ML)],
     // ground cover: one level of detail, drawn near the camera only
@@ -361,7 +363,7 @@ function growCoast(T, M) {
       const open = sstep(0.32, 0.48, fbm2(x * 0.011 + 4, z * 0.011, 3, 20));
       if (rnd() > min(0.62 * HO.trees.k * (0.2 + 0.8 * open), 0.95)) continue;
       const byWater = sstep(20, 5, wdist(x, z)), grove = sstep(0.56, 0.7, fbm2(x * 0.016 + 9, z * 0.016, 2, 21));
-      tree(rnd() < max(0.55 * byWater, 0.8 * grove) ? 'hemlock' : pk(TH.mix.up, rnd()), x, z, rr(0.8, 1.25));
+      tree(pk(rnd() < max(0.55 * byWater, 0.8 * grove) ? TH.mix.ham : TH.mix.up, rnd()), x, z, rr(0.8, 1.25));
     }
     // laurel: thickets along the streams and at the edge of the woods
     rseed(32);
@@ -377,7 +379,7 @@ function growCoast(T, M) {
     // boulders: in and beside the streams, most where the water falls
     rseed(33);
     const rock = (x, z, sc) => { if (cut(x, z) > -2 || crowded(x, z, sc * 0.6)) return; claim(x, z, sc * 0.6); big.push(inst(pick(M.rock), x, gh(x, z) - 0.15 * sc, z, sc, qAxis(0, 1, 0, rnd() * TAU))); if (sc > 0.7) coll.push(x, z, sc * 0.8); };
-    for (const P of T.streams) for (let i = 1; i < P.length; i++) {
+    if (M.rock) for (const P of T.streams) for (let i = 1; i < P.length; i++) {
       const p = P[i], fall = sstep(0.25, 1.2, (P[i - 1][3] - p[3]) / 2.5);
       for (let k = 0; k < 3; k++) if (rnd() < 0.2 + 0.5 * fall) { const a = rnd() * TAU, d = p[2] * rr(0.7, 2.4); rock(p[0] + cos(a) * d, p[1] + sin(a) * d, rr(0.35, 1.0) * (1 + fall)); }
     }
@@ -443,10 +445,11 @@ function growCoast(T, M) {
   for (let gz = -230; gz < 230; gz++) for (let gx = -240; gx < 240; gx++) { // sea oats and dune grass: on the dunes, in the waste, thin on the upper beach
     const x = (gx + rnd()) * 0.95, z = (gz + rnd()) * 0.95, h = gh(x, z);
     if (h < 1.25 || sand(x, z) < 0.5 || cut(x, z) > 0) continue;
-    const zo = zone(x, z), dune = sstep(0.5, 1.6, zo.dune) + 0.5 * T.waste(x, z), nz = fbm2(x * 0.08, z * 0.08, 2, 25);
-    const f = (0.22 + 0.7 * sstep(0.36, 0.58, nz)) * max(dune, 0.3) * sstep(30, 44, zo.dO);
+    // (inland it is wiregrass: tufts all through the sand)
+    const zo = HO.land ? null : zone(x, z), dune = HO.land ? 0.42 : sstep(0.5, 1.6, zo.dune) + 0.5 * T.waste(x, z), nz = fbm2(x * 0.08, z * 0.08, 2, 25);
+    const f = (0.22 + 0.7 * sstep(0.36, 0.58, nz)) * max(dune, 0.3) * (HO.land ? 1 : sstep(30, 44, zo.dO));
     if (rnd() > f || !thin()) continue;
-    if (rnd() < 0.55) put(pick(M.oats), x, h, z, rr(0.75, 1.3) * (1 + LV * 0.15), onGround(x, z, 0.4), 150);
+    if (rnd() < 0.55 && !HO.land) put(pick(M.oats), x, h, z, rr(0.75, 1.3) * (1 + LV * 0.15), onGround(x, z, 0.4), 150);
     else put(pick(M.dgrass), x, h, z, rr(0.7, 1.15) * (1 + LV * 0.2), onGround(x, z, 0.6), 70);
   }
   rseed(36);

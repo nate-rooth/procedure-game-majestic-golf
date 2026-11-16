@@ -72,7 +72,8 @@ const sdFair = (x, z) => {
   for (let i = 0; i < F.length - 1; i++) { const a = F[i], b = F[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), w = mix(a[2], b[2], t); d = max(d, w + 0.22 * w * wob - hypot(x - a[0] - dx * t, z - a[1] - dz * t)); }
   return d;
 };
-const sdMown = (x, z) => max(sdFair(x, z), sdTee(x, z));
+// (green.sur: that many metres of close-mown turf all round the green, for a ball to run away over)
+const sdMown = (x, z) => { let d = max(sdFair(x, z), sdTee(x, z)); const s = HO.green.sur; if (s) d = max(d, HO.green.r + s * (1 + 0.25 * sin(atan2(z - GRN[1], x - GRN[0]) * 3 + HO.seed)) - hypot(x - GRN[0], z - GRN[1])); return d; };
 const sdBunk = (x, z) => { let d = -1e9; for (const b of HO.bunk) { const dx = x - b[0], dz = z - b[1], a = atan2(dz, dx); d = max(d, b[2] * (1 + 0.18 * cos(3 * a + b[3]) + 0.07 * cos(5 * a + b[3] * 2)) - hypot(dx, dz)); } return d; };
 // how far into a lagoon (x, z) is: < 1 inside, 1 at its bank
 const lagQ = (x, z) => { let q = 1e9; for (const l of HO.lag) { const dx = x - l[0], dz = z - l[1], c = cos(l[4]), s = sin(l[4]); q = min(q, hypot((dx * c - dz * s) / l[2], (dz * c + dx * s) / l[3])); } return q; };
@@ -81,6 +82,8 @@ const greenH = (x, z) => {
   const g = HO.green, dx = x - GRN[0], dz = z - GRN[1], u = g.und;
   let h = g.h + g.tilt[0] * dx + g.tilt[1] * dz + u[0] * sin(dx * u[1] + u[3]) * cos(dz * u[2] + u[4]);
   if (g.tier) h += g.tier[1] * (sstep(-3.2, 3.2, dx * cos(g.tier[0]) + dz * sin(g.tier[0]) - g.tier[2]) - 0.5);
+  // (crown: the green is domed like an upturned saucer, highest in the middle and falling away off every edge)
+  if (g.crown) h += g.crown * (1 - min((dx * dx + dz * dz) / (g.r * g.r), 2.6));
   return h;
 };
 // what a ball lies on: 0 rough, 1 fairway or tee, 2 fringe, 3 green, 4 bunker, 5 sand, 6 marsh, 7 water
@@ -89,6 +92,8 @@ const surfAt = (x, z) => {
   if (wetAt(x, z, gh(x, z))) return 7;
   if (sdBunk(x, z) > 0) return 4;
   const g = sdGreen(x, z); if (g > 0) return 3; if (g > -1.3) return 2;
+  // (the close-mown bank round a crowned green plays as fringe: a ball runs over it, and it can be putted from)
+  if (HO.green.sur && sdFair(x, z) < 0 && sdTee(x, z) < 0 && sdMown(x, z) > 0) return 2;
   if (sdMown(x, z) > 0) return 1;
   const i = fidx(x, z); return SANDF[i] > 0.5 ? 5 : MARF[i] > 0.5 ? 6 : 0;
 };
@@ -241,7 +246,8 @@ function genTerrain(coarse) {
   // natural cover at (x, z) where the ground stands h high, into NAT: sand, marsh, how open to the sea
   const NAT = new Float32Array(3);
   const nat = (x, z, h) => {
-    if (inland) { NAT[0] = max(waste(x, z), mound(x, z)); NAT[1] = 0; NAT[2] = 0; return zone(x, z); }
+    // (a sandy course: most of the ground that is not mown is bare sand)
+    if (inland) { NAT[0] = max(waste(x, z), mound(x, z), HO.sandy ? sstep(0.36, 0.46, fbm2(x * 0.022 + 3, z * 0.022, 3, 22)) : 0); NAT[1] = 0; NAT[2] = 0; return zone(x, z); }
     const zo = zone(x, z), wa = max(waste(x, z), mound(x, z)), ham = HO.ham.some((c) => hypot(x - c[0], z - c[1]) < c[2] + 4);
     const mar = sstep(1.15, 0.7, h) * zo.io * (1 - sstep(0.5, 0.9, wa)) * (ham ? 0 : 1);
     const sd = max(S.cliff ? 0 : 1 - sstep(64, 90, zo.dO + 20 * (fbm2(x * 0.05, z * 0.05, 2, 14) - 0.5) - zo.dune * 3), wa, 0.9 * sstep(0.66, 0.74, fbm2(x * 0.035, z * 0.035, 3, 22)) * zo.im);

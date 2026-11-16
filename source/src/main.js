@@ -201,7 +201,7 @@ async function buildHole(n) {
     UB[60] = SEA + 0.6; UB[61] = 1; UB[62] = ihash(1, 2, 3) * 60;
     UB[68] = PIN[0]; UB[69] = PIN[1]; UB[70] = HDX; UB[71] = HDZ; UB[73] = -100;
     for (let i = 0; i < 4; i++) UB[76 + i] = UBS[76 + i] = TH.th[i];
-    { const b = HO.basins[0]; UB[80] = UBS[80] = b ? b[0] : 0; UB[81] = UBS[81] = b ? b[1] : 0; UB[82] = UBS[82] = b ? b[2] : -1e4; }   // the lake, if the hole has one
+    { const b = HO.basins[0]; UB[80] = UBS[80] = b ? b[0] : 0; UB[81] = UBS[81] = b ? b[1] : 0; UB[82] = UBS[82] = b ? b[2] : -1e4; UB[83] = UBS[83] = TH.ridge === undefined ? 1 : TH.ridge; }   // the lake, if the hole has one
     UBS[58] = 1;
     Q.writeBuffer(uboS, 0, UBS);
   }

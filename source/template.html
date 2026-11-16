@@ -104,7 +104,9 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
 #e, #q, #hp, #cp { display: flex; align-items: center; gap: .4em; padding: .4em; }
 #q span, #hp span, #cp span { flex: 1; color: var(--amber); }
 #hp span { flex: 1.6; }
-#cp button { flex: 2.2; }
+/* the courses: three to a row, under their label */
+#cp { display: grid; grid-template-columns: repeat(3, 1fr); }
+#cp span { grid-column: 1 / -1; text-align: center; padding: .3em 0 .05em; }
 #e button, #q button, #hp button, #cp button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: var(--bone); }
 #hp button { flex: 1; min-width: 0; }
 #e button:hover, #q button:hover, #hp button:hover, #cp button:hover { background: color-mix(in srgb, var(--amber) 20%, transparent); }
