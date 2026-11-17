@@ -726,7 +726,7 @@ struct VL { @builtin(position) cp: vec4f, @location(0) c: vec4f };
   return vec4f(vec3f(i.c.x) * a, a);
 }
 // birds: a body and two wings that hinge twice. p: x along the span (wing length 1), y up, z forward.
-// a: position + wing length, b: heading, flap angle, bank, kind (0 gull, 1 pelican)
+// a: position + wing length, b: heading, flap angle, bank, kind (0 gull, 1 pelican or hawk, 2 black kite)
 struct VF { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @interpolate(flat) k: f32, @location(2) sp: f32 };
 @vertex fn vsBird(@location(0) p: vec3f, @location(1) a: vec4f, @location(2) b: vec4f) -> VF {
   var o: VF; let s = abs(p.x); let sg = sign(p.x);
@@ -734,6 +734,11 @@ struct VF { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
   let f0 = b.y; let f1 = b.y * 1.15 - .42;
   let si = min(s, .42); let so = max(s - .42, 0.);
   var l = vec3f(sg * (cos(f0) * si + cos(f1) * so), p.y + sin(f0) * si + sin(f1) * so, p.z);
+  // A kite: the wing is pushed forward to the wrist and swept back beyond it, and it has the forked tail, which it
+  // twists one way and the other to steer. On every other bird the tail's points are drawn in to the end of the body
+  let kite = b.w > 1.5; let tl = p.z < -.28 && (s > .01 || p.z < -.55);
+  if (tl) { l = vec3f(0., 0., -.5); if (kite) { let tw = .5 * sin(g.cam.w * .8 + a.x * .31 + a.z * .17); l = vec3f(p.x * cos(tw) * 1.15, p.y + p.x * sin(tw), p.z); } }
+  else if (kite) { l.z += si * .16 - so * .55; }
   let cb = cos(b.z); let sb = sin(b.z); l = vec3f(l.x * cb - l.y * sb, l.x * sb + l.y * cb, l.z);
   let ch = cos(b.x); let shh = sin(b.x);
   let w = a.xyz + vec3f(l.x * ch + l.z * shh, l.y, -l.x * shh + l.z * ch) * a.w;
@@ -745,6 +750,8 @@ struct VF { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
   // gulls: white with grey backs and dark wing tips; pelicans: grey-brown
   var alb = mix(mix(vec3f(.62, .62, .60), vec3f(.30, .32, .35), ss(.0, .5, n.y)), vec3f(.03), ss(.82, .95, i.sp));
   if (i.k > .5) { alb = mix(vec3f(.20, .17, .14), vec3f(.085, .075, .07), ss(.5, .9, i.sp)); }
+  // black kites: dark brown all over, a paler bar across the inner wing, the tips nearly black
+  if (i.k > 1.5) { alb = mix(mix(vec3f(.026, .019, .014), vec3f(.062, .046, .031), ss(.16, .3, i.sp) * ss(.5, .36, i.sp)), vec3f(.010, .008, .007), ss(.6, .95, i.sp)); }
   let L = g.sun.xyz;
   let c = alb * (sunc() * (sat(dot(n, L)) * .8 + sat(-dot(n, L)) * .15) + amb(n, 1.) * 1.2);
   return fin(fog(c, i.wp));

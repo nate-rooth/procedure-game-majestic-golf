@@ -369,7 +369,7 @@ const COURSES = [
     def: { land: 1, houses: 1, bunkD: 0.42, mt: { h0: 5.5, amp: 1.5, f: 0.006, cor: 0.85, cw: [20, 60], rim: 4, rim0: 160, floor: 1.6 }, trees: { k: 0.4, gap: 34 } }, say: ['Rolling out the lawns', 'Planting shade trees and willows'],
     models: ['shade', 'willow', 'pine', 'myrtle', 'house'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.4, pelicans: 0,
     mix: { ham: [['willow', 1]], dune: [['shade', 1]], up: [['shade', 0.88], ['pine', 1]] } },
-  { name: 'Mor Bagh', about: 'An old course among tombs, thorn scrub and peacocks', holes: C_BAGH, th: [0.1, 0.1, 0.62, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.05, haze: 2.3, songbirds: 0.5, peacock: 1,
+  { name: 'Mor Bagh', about: 'An old course among tombs, thorn scrub and peacocks', holes: C_BAGH, th: [0.1, 0.1, 0.62, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.05, haze: 2.3, songbirds: 0.5, peacock: 1, kites: 11,
     def: { land: 1, bunkD: 0.6, ruins: [], mt: { h0: 5, amp: 1.1, f: 0.006, cor: 0.85, cw: [14, 45], rim: 3, rim0: 165, floor: 1.6 }, trees: { k: 1.5, gap: 22, scrub: 2.4 } }, say: ['Levelling the old garden', 'Planting thorn trees, and letting the peacocks in'],
     models: ['kikar', 'shade', 'myrtle', 'tomb', 'peacock', 'deer', 'snag'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.7, pelicans: 0,
     mix: { ham: [['shade', 1]], dune: [['kikar', 1]], up: [['kikar', 0.58], ['shade', 1]] } },

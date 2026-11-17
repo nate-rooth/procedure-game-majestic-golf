@@ -97,6 +97,13 @@ function mkSound(ac) {
     // a peacock calls, where there are peacocks: two loud notes, the second one long and falling
     if (TH.peacock && t > tP) { const f = 820 + Math.random() * 120, pan = Math.random() * 1.6 - 0.8, vol = (0.012 + Math.random() * 0.02) * (1 - high);
       play(cry, t, f * 0.8, f * 1.25, 0.16, vol, 0.03, pan); play(cry, t + 0.2, f * 1.3, f * 0.78, 0.55, vol, 0.04, pan); tP = t + 14 + Math.random() * 34; }
+    if (t > tG && TH.kites) {   // a kite calls from where one is turning: a thin whistle that falls away into a quaver
+      const i = (Math.random() * TH.kites | 0) * 8, f = 3000 + Math.random() * 400, n = 5 + (Math.random() * 4 | 0); let tt = t + 0.34;
+      place(BIRDS.I[i], BIRDS.I[i + 2], 160); const v = 0.03 * PL[1] + 0.004;
+      play(cry, t, f, f * 0.8, 0.3, v, 0.04, PL[0]);
+      for (let k = 0; k < n; k++) { play(cry, tt, f * 0.84, f * 0.74, 0.07, v * (1 - k / (n + 3)), 0.015, PL[0]); tt += 0.085; }
+      tG = t + 9 + Math.random() * 24;
+    }
     if (t > tG && HO.land) {   // (inland: the one long falling cry of a hawk, now and then)
       const i = (Math.random() * 4 | 0) * 8, f = 2500 + Math.random() * 300;
       place(BIRDS.I[i], BIRDS.I[i + 2], 140); play(cry, t, f, f * 0.62, 0.9, 0.035 * PL[1] + 0.004, 0.05, PL[0]);
