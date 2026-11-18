@@ -78,7 +78,7 @@ const sdBunk = (x, z) => { let d = -1e9; for (const b of HO.bunk) { const dx = x
 // how far into a lagoon (x, z) is: < 1 inside, 1 at its bank
 const lagQ = (x, z) => { let q = 1e9; for (const l of HO.lag) { const dx = x - l[0], dz = z - l[1], c = cos(l[4]), s = sin(l[4]); q = min(q, hypot((dx * c - dz * s) / l[2], (dz * c + dx * s) / l[3])); } return q; };
 // the height the green is built to: tilted, with soft swells across it, and on some a step between two levels
-const CROWNP = 2.6, BANK = 1.5, BANKW = 5.5;   // the shape of a crowned green's dome; the drop of its bank and how wide that is, metres
+const CROWNP = 2.6, BANK = 0.75, BANKW = 7.5;   // the shape of a crowned green's dome; the drop of its bank and how wide that is, metres
 const greenH = (x, z) => {
   const g = HO.green, dx = x - GRN[0], dz = z - GRN[1], u = g.und;
   let h = g.h + g.tilt[0] * dx + g.tilt[1] * dz + u[0] * sin(dx * u[1] + u[3]) * cos(dz * u[2] + u[4]);

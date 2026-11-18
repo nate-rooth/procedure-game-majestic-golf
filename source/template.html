@@ -64,7 +64,7 @@ h1 {
 p { margin: 0; }
 #a { display: grid; width: 33em; max-width: 100%; }
 #a > * { grid-area: 1/1; transition: opacity .8s, visibility .8s; }
-#s, #w, #q, #k, #h, #e, #f, #u, #hp, #cp { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
+#s, #w, #q, #sq, #k, #h, #e, #f, #u, #hp, #cp { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
 #u { color: var(--amber); text-shadow: 0 1px 6px var(--shade); }
 #w { margin-top: 1.2em; color: var(--amber); text-wrap: balance; }
 
@@ -98,19 +98,23 @@ button:active { transform: translateY(.1em); filter: brightness(.9); }
 }
 
 /* dark plates under the start button: the holes, other ways in, detail level, list of controls, touch hint */
-#e, #q, #k, #h, #hp, #cp { padding: 1em 1.6em; border-radius: .7em; background: color-mix(in srgb, var(--night) 70%, transparent); }
+#e, #q, #sq, #k, #h, #hp, #cp { padding: 1em 1.6em; border-radius: .7em; background: color-mix(in srgb, var(--night) 70%, transparent); }
 
 /* rows of plain buttons: the nine holes (the one you are on lit), wander / views / restart, and the detail level */
-#e, #q, #hp, #cp { display: flex; align-items: center; gap: .4em; padding: .4em; }
-#q span, #hp span, #cp span { flex: 1; color: var(--amber); }
+#e, #q, #sq, #hp, #cp { display: flex; align-items: center; gap: .4em; padding: .4em; }
+#q span, #sq span, #hp span, #cp span { flex: 1; color: var(--amber); }
+/* detail and the feel of the swing bar share a line */
+#qq { display: flex; gap: .5em; }
+#qq > p { flex: 1; min-width: 0; }
+#qq span { flex: none; padding: 0 .5em 0 .7em; }
 #hp span { flex: 1.6; }
 /* the courses: three to a row, under their label */
 #cp { display: grid; grid-template-columns: repeat(3, 1fr); }
 #cp span { grid-column: 1 / -1; text-align: center; padding: .3em 0 .05em; }
-#e button, #q button, #hp button, #cp button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: var(--bone); }
+#e button, #q button, #sq button, #hp button, #cp button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: var(--bone); }
 #hp button { flex: 1; min-width: 0; }
-#e button:hover, #q button:hover, #hp button:hover, #cp button:hover { background: color-mix(in srgb, var(--amber) 20%, transparent); }
-#q .on, #hp .on, #cp .on {
+#e button:hover, #q button:hover, #sq button:hover, #hp button:hover, #cp button:hover { background: color-mix(in srgb, var(--amber) 20%, transparent); }
+#q .on, #sq .on, #hp .on, #cp .on {
   background: linear-gradient(var(--cream), var(--ember)); box-shadow: inset 0 -.2em color-mix(in srgb, var(--shade) 20%, transparent);
   color: var(--ink); pointer-events: none;
 }
@@ -285,7 +289,7 @@ h2 { margin: 0; font: 900 2.6em/1.05 var(--ui); letter-spacing: .05em; text-tran
       <p id="cp"><span>Course</span></p>
       <p id="hp"><span>Hole</span><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button></p>
       <p id="e"><button id="bw">Just wander</button><button id="bv">Next view</button><button id="bb">Map</button><button id="br">Restart hole</button></p>
-      <p id="q"><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
+      <div id="qq"><p id="q"><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p><p id="sq"><span>Swing</span><button>Steady</button><button>Quick</button><button>Risky</button></p></div>
       <div id="k">
         <p>
           <i><b>Mouse</b></i>Aim, look
