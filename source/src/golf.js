@@ -181,7 +181,10 @@ const onTee = () => sdTee(B[0], B[2]) > -0.3, topClub = () => (onTee() ? 0 : 1);
 // the club for the shot at hand: the putter on the green, else the shortest club that reaches the target
 function pickClub() {
   // on the green: the shortest length of putter that leaves room to spare
-  if (lieNow === 3 || (lieNow === 2 && pinD < 14)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6) c = i; return c; }
+  // (a putt that has to climb needs more of a stroke, a good 12 m of it for every metre up; and from the fringe at
+  // the foot of a bank the putter is not the club at all)
+  const up = max(gh(PIN[0], PIN[1]) - B[1], 0);
+  if (lieNow === 3 || (lieNow === 2 && pinD < 14 && up < 0.5)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6 + up * 12) c = i; return c; }
   // elsewhere: the shortest club that reaches, so the swing wanted is most of the bar (the chip only off short grass)
   let c = topClub(); for (let i = c; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD && (i !== CHIP || lieNow === 1 || lieNow === 2)) c = i;
   return c;
