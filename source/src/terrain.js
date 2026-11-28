@@ -45,12 +45,13 @@ function setHole(n) {
   // (what the hole says, over what its course says, over the defaults)
   const d = TH.def;
   HO = { ...HDEF, ...d, ...h, shore: { ...HDEF.shore, ...d.shore, ...h.shore }, dune: { ...HDEF.dune, ...d.dune, ...h.dune }, trees: { ...HDEF.trees, ...d.trees, ...h.trees }, mt: { ...HDEF.mt, ...d.mt, ...h.mt } };
+  // (the hole's own seed first: the pins are drawn from it, and must not depend on which hole was looked at last)
+  reseed(HO.seed);
   PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = pinsOf()[(PINR + n) % 3];
   HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]); HDX = (GRN[0] - TEE[0]) / HLEN; HDZ = (GRN[1] - TEE[1]) / HLEN;
   AP = [TEE, ...(PAR > 3 ? HO.fair : []), GRN];
   const l = hypot(AP[1][0] - TEE[0], AP[1][1] - TEE[1]); TDX = (AP[1][0] - TEE[0]) / l; TDZ = (AP[1][1] - TEE[1]) / l;
   APL = [0]; for (let i = 1; i < AP.length; i++) APL.push(APL[i - 1] + hypot(AP[i][0] - AP[i - 1][0], AP[i][1] - AP[i - 1][1]));
-  reseed(HO.seed);
 }
 // A green has three pins: the one its hole was laid out with, and two more found by rule. Places on the green are
 // tried in an order fixed by the hole's seed, and one is taken if it has 3.5 m of green all round it, lies on a slope
