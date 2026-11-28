@@ -153,7 +153,7 @@ const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
 const SFX = new Float32Array(32); let sfxN = 0;
 const sfx = (k, v) => { if (sfxN < 16) { SFX[sfxN * 2] = k; SFX[sfxN * 2 + 1] = v; sfxN++; } };
-const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pk: $('pk'), pz: $('pz'), ph: $('ph'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
+const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pk: $('pk'), ph: $('ph'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
 const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'flight', 'done'][m]; };
 
 function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
@@ -268,39 +268,25 @@ const golfBusy = () => gMode === 2;
 // started from, and the third tap, as it crosses, is the strike. On the line the shot flies straight. Early, and the
 // face is still open: the ball slides right. Late, and it has closed: the ball turns left. Not at all, and it is a
 // weak pull.
-// (the marker takes 1.3 seconds to the top, slow enough to pick out a half swing or a short putt, and 1.1 to come
-// back down)
+// (the marker takes about a second to the top, the lower half of the way slowly enough to pick out a half swing or
+// a short putt, and 1.1 seconds to come back down from there)
 const SW_UP = 1 / 1.3, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
 // No two swings have quite the same tempo. Each one draws its own pace for the way up and, separately, for the way
 // down: within SW_VAR of the usual from a good lie, and more from a poor one, where a swing is harder to repeat
 // (about a fifth either way from rough, a quarter from sand). The pace holds steady through that part of the swing.
 const SW_VAR = 0.12;
 let swK1 = 1, swK2 = 1;
-// How the bar feels (chosen in the menu, to try them against each other):
-//   0 Steady: the marker climbs at one pace and rests a moment at the top, so a full swing is there for the taking.
-//   1 Quick:  it climbs faster the nearer it gets to full (2.7 times as fast at the top as at the bottom) and hardly
-//             rests there, so a full swing has to be caught. The lower half of the bar is as unhurried as before.
-//   2 Risky:  as Quick, and a big swing is also harder to strike: the more power is set, the faster the marker comes
-//             back down and the narrower the sweet spot (a full swing: 1.4 times as fast, three quarters as wide).
-let SWM = 1;
-try { if (localStorage.majesticgolfSwing !== undefined) SWM = clamp(+localStorage.majesticgolfSwing | 0, 0, 2); } catch {}
-const SW_NAMES = ['Steady', 'Quick', 'Risky'], SW_ACC = 1.7;
-const swUp = (u) => SW_UP * swK1 * (SWM ? 1 + SW_ACC * pow(clamp(u, 0, 1), 4) : 1);        // the marker's pace on the way up, at u
-const swDn = () => SW_DN * swK2 * (SWM === 2 ? 1 + 0.4 * swP * swP : 1);                   // and on the way down to the strike
-const sweet = (p) => SWEET * (SWM === 2 ? 1.15 - 0.4 * p * p : 1);                         // half the width of the sweet spot
-function setSwing(m) { SWM = m; keep('majesticgolfSwing', m); swingCancel(); }
-// (its buttons in the menu: the change takes hold on the spot)
-{ const sb = [...$('sq').querySelectorAll('button')], lit = () => sb.forEach((b, i) => { b.className = i === SWM ? 'on' : ''; }); sb.forEach((b, i) => { b.onclick = () => { sound(); setSwing(i); lit(); }; }); lit(); }
+// The marker climbs faster the nearer it gets to full: 2.7 times as fast at the top of the bar as at the bottom, and
+// it hardly rests there, so a full swing has to be caught and is not just there for the taking. The lower half of
+// the bar is unhurried, for a half swing or a short putt. The way down to the strike is at one pace.
+const SW_ACC = 1.7;
+const swUp = (u) => SW_UP * swK1 * (1 + SW_ACC * pow(clamp(u, 0, 1), 4));   // the marker's pace on the way up, at u
 let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 power still to be set, 2 coming down to the strike; where the marker is; the power set
 let swDir = 1, swHold = 0;             // while the power is being set: which way the marker runs, and its rest at the far end
-const SW_REST = 0.14, SW_REST_Q = 0.04;
+const SW_REST = 0.04;
 const barX = (u) => 14 + u * 86 + '%';
 const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];
-function swingShow() {
-  // (the pale band at the line is the sweet spot: it is drawn as wide as it is for the power that has been set)
-  const sw = sweet(swPh === 2 ? swP : 0.5); hEl.pz.style.left = 14 - sw * 86 + '%'; hEl.pz.style.width = sw * 172 + '%';
-  hEl.pk.style.left = barX(swU); hEl.pf.style.transform = `scaleX(${swPh === 2 ? swP : swPh ? max(swU, 0) : 0})`; hEl.ph.textContent = SWT[swPh];
-}
+function swingShow() { hEl.pk.style.left = barX(swU); hEl.pf.style.transform = `scaleX(${swPh === 2 ? swP : swPh ? max(swU, 0) : 0})`; hEl.ph.textContent = SWT[swPh]; }
 function swingCancel() { swPh = 0; swU = 0; swP = 0; swingShow(); }
 function swingTap() {
   if (gMode !== 1 || glT < 1) return;
@@ -308,7 +294,7 @@ function swingTap() {
   let lag = (performance.now() - F[LAST]) / 1000; if (!(lag > 0 && lag < 0.05)) lag = 0;
   if (swPh === 0) { const v = SW_VAR + L_S[lieNow] * 4; swPh = 1; swU = 0; swP = 0; swDir = 1; swHold = 0; swK1 = 1 + (Math.random() * 2 - 1) * v; swK2 = 1 + (Math.random() * 2 - 1) * v; }
   else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * swUp(swU) * swDir, 0.04, 1); swU = swP; swPh = 2; }
-  else { strike(swP, swU - lag * swDn()); return; }
+  else { strike(swP, swU - lag * SW_DN * swK2); return; }
   swingShow();
 }
 // the ball is struck with power p (0..1); e is how far from the line the marker was (0 = on it, + early, - late)
@@ -316,7 +302,7 @@ function strike(p, e) {
   swPh = 0; swU = 0; hEl.pk.style.left = barX(clamp(e, SW_OVER, 1)); hEl.ph.textContent = '';
   // inside the sweet spot nothing is lost. Outside it the ball starts off line, more so with a long club and from
   // a poor lie, and loses some of its length
-  const sw = sweet(p), off = clamp(abs(e) <= sw ? 0 : e - sign(e) * sw, -0.14, 0.3);
+  const off = clamp(abs(e) <= SWEET ? 0 : e - sign(e) * SWEET, -0.14, 0.3);
   const k = isPutt(club) ? 0.2 : (0.75 + 0.5 * (1 - min(club, CHIP) / CHIP)) * (1 + L_S[lieNow] * 22);
   const g1 = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, g2 = (Math.random() + Math.random() - 1) * 0.012;
   p = max(p * (1 - abs(off) * 0.9) * (1 + g2), 0.03);
@@ -420,10 +406,10 @@ function golfTick(dt) {
   if (swPh === 1) {
     // up to the far end, a short rest there, and back: the power is whatever the second tap finds
     if (swHold > 0) { if ((swHold -= dt) <= 0) swDir = -1; }
-    else { swU += dt * swUp(swU) * swDir; if (swU >= 1) { swU = 1; swHold = SWM ? SW_REST_Q : SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
+    else { swU += dt * swUp(swU) * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
     if (swPh) swingShow();
   }
-  else if (swPh === 2) { swU -= dt * swDn(); if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
+  else if (swPh === 2) { swU -= dt * SW_DN * swK2; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
   if (gMode === 2) {
     shotT += dt;
     if (B[6]) {
