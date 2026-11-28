@@ -367,6 +367,6 @@ Some easy first tweaks:
 
 ## Credits and license
 
-Built on the engine of [Dark Forest](https://github.com/nate-rooth/procedure-game-dark-forest), itself based on [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Maksymilian Dendura (Noniv). The build setup, the page shell, the WebGPU scaffolding, the bloom and tone mapping, the dynamic resolution and the math, noise and plant-baking helpers come from them; the island, the sea, the course and the golf are new.
+Based on [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Maksymilian Dendura (Noniv). The build setup, the page shell, the WebGPU scaffolding, the bloom and tone mapping, the dynamic resolution and the math, noise and plant-baking helpers descend from it; the courses, the sea, the weather, the animals and the golf are new.
 
 [MIT](LICENSE): free to use, change and share, including in your own projects.
