@@ -52,7 +52,7 @@ function ballStep(S, dt) {
     const g = gh(S[0], S[2]);
     if (wetAt(S[0], S[2], g)) { S[6] = 0; return 2; }
     const dx = (gh(S[0] + 0.3, S[2]) - gh(S[0] - 0.3, S[2])) / 0.6, dz = (gh(S[0], S[2] + 0.3) - gh(S[0], S[2] - 0.3)) / 0.6;
-    const dec = L_D[surfAt(S[0], S[2])] * (TH.firm || 1), sp = sqrt(S[3] * S[3] + S[5] * S[5]);   // (a firm course lets the ball run)
+    const dec = L_D[surfAt(S[0], S[2])] * softOf(), sp = sqrt(S[3] * S[3] + S[5] * S[5]);   // (a firm course lets the ball run)
     // the slope pulls it downhill; the grass slows it
     let ax = -7 * dx, az = -7 * dz;
     if (sp < dec * dt * 2 && sqrt(ax * ax + az * az) < dec || S[8] > 45) { S[3] = S[4] = S[5] = 0; S[6] = 0; S[1] = g + BR; return 4; }
@@ -82,7 +82,7 @@ const speedOf = (c, p) => { const t = clamp(p, 0, 1) * 20, i = min(t | 0, 19); r
 const SPLASH = 16, ROUGH_SPIN = 0.62;
 function launch(S, x, y, z, c, power, yaw, lie, pure = 1) {
   S[0] = x; S[1] = y; S[2] = z; S[8] = 0; S[9] = 0;
-  if (isPutt(c)) { const v = sqrt(2 * L_D[3] * (TH.firm || 1) * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
+  if (isPutt(c)) { const v = sqrt(2 * L_D[3] * softOf() * CLUBS[c][4] * 0.3048 * power); S[3] = sin(yaw) * v; S[4] = 0; S[5] = -cos(yaw) * v; S[6] = 2; S[7] = 0; return; }
   // Backspin comes from a clean strike off a good lie: full off the tee, fairway and fringe, less out of sand,
   // little out of rough, and less again when the strike was off the sweet spot (pure < 1) or only a short swing
   S[9] = CLUBS[c][5] * (lie === 0 || lie === 6 ? ROUGH_SPIN : lie === 4 || lie === 5 ? 0.65 : 1) * pure * (0.6 + 0.4 * power);
@@ -113,15 +113,28 @@ let tgtX = 0, tgtZ = 0, tgtD = 0, simWet = false, noCup = false, simLX = 1e9, si
 // (each course has a round of its own)
 let ROUND = [];
 const roundKey = () => 'majesticgolfRound' + (CN || '');
-// takes up the round last played on this course; returns the hole it had reached
+// Your bests on this course: the fewest strokes taken on each hole (0 = not played), and the lowest full round.
+let BEST = { h: [], r: 0 };
+const bestKey = (c = CN) => 'majesticgolfBest' + (c || '');
+// the lowest full round on course c, or 0
+const bestOf = (c) => { try { return (JSON.parse(localStorage[bestKey(c)] || '0').r | 0) || 0; } catch { return 0; } };
+// takes up the round last played on this course (and which pins it has, and your bests there); returns the hole it had reached
 function loadRound() {
-  ROUND = new Array(HOLES.length).fill(0); let h = 0;
-  try { const r = JSON.parse(localStorage[roundKey()] || '0'); if (r && r.s.length === HOLES.length) { ROUND = r.s.map((v) => v | 0); h = r.h | 0; } } catch {}
-  if (ROUND.every((s) => s)) { ROUND.fill(0); h = 0; }                      // a finished round starts over
+  ROUND = new Array(HOLES.length).fill(0); let h = 0; PINR = 0; BEST = { h: new Array(HOLES.length).fill(0), r: 0 };
+  try { const r = JSON.parse(localStorage[roundKey()] || '0'); if (r && r.s.length === HOLES.length) { ROUND = r.s.map((v) => v | 0); h = r.h | 0; PINR = (r.p | 0) % 3; } } catch {}
+  try { const b = JSON.parse(localStorage[bestKey()] || '0'); if (b && b.h.length === HOLES.length) BEST = { h: b.h.map((v) => v | 0), r: b.r | 0 }; } catch {}
+  if (ROUND.every((s) => s)) { ROUND.fill(0); h = 0; PINR = (PINR + 1) % 3; }   // a finished round starts over, with the pins moved
   h = clamp(h, 0, HOLES.length - 1); for (let i = 0; i < HOLES.length && ROUND[h]; i++) h = (h + 1) % HOLES.length;   // on to the first hole not yet played
   return h;
 }
-const saveRound = () => { keep(roundKey(), JSON.stringify({ h: HN, s: ROUND })); keep('majesticgolfCourse', CN); };
+const saveRound = () => { keep(roundKey(), JSON.stringify({ h: HN, s: ROUND, p: PINR })); keep('majesticgolfCourse', CN); };
+// writes your bests into the menu: the lowest round under each course's name, the fewest strokes under each hole's number
+function bestShow() {
+  document.querySelectorAll('#cp button').forEach((b, i) => { const r = i === CN ? BEST.r : bestOf(i), par = COURSES[i].holes.reduce((a, h) => a + h.par, 0); b.lastChild.textContent = r ? `Best ${r} (${r === par ? 'par' : (r > par ? '+' : '−') + abs(r - par)})` : `Par ${par}`; });
+  document.querySelectorAll('#hp button').forEach((b, i) => { b.lastChild.textContent = BEST.h[i] || '·'; b.classList.toggle('under', BEST.h[i] > 0 && BEST.h[i] < HOLES[i].par); });
+}
+// a fresh card: the round starts again from the first hole, with the pins moved on
+function newRound() { ROUND.fill(0); PINR = (PINR + 1) % 3; loadHole(0, 1); }
 let arcN = 0, arcDirty = true, arcYaw = 9, restT = 0, shotT = 0, chase = false, hudT = 0, trN = 0, fade = 0, landed = false, penalty = false;
 const FROM = new Float64Array(3), SHD = new Float64Array(2);
 const ARC = new Float32Array(400 * 3), TRMAX = 1200, TRL = new Float32Array(TRMAX * 3);
@@ -153,7 +166,7 @@ const GL = new Float64Array(12); let glT = 1, glD = 1;
 // things heard: [kind, strength]; kinds 1 struck, 2 putt, 3 bounce on turf, 4 thud in sand, 5 splash, 6 the cup
 const SFX = new Float32Array(32); let sfxN = 0;
 const sfx = (k, v) => { if (sfxN < 16) { SFX[sfxN * 2] = k; SFX[sfxN * 2 + 1] = v; sfxN++; } };
-const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pk: $('pk'), ph: $('ph'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), st: $('st'), sa: $('sa'), u: $('u') };
+const hEl = { k: $('hk'), n: $('hn'), cn: $('cn'), cd: $('cd'), pf: $('pf'), pk: $('pk'), ph: $('ph'), pin: $('pin'), pd: $('pd'), bm: $('bm'), wa: $('wa'), wt: $('wt'), sr: $('sr'), sd: $('sd'), sb: $('sb'), st: $('st'), sa: $('sa'), u: $('u') };
 const setMode = (m) => { gMode = m; body.dataset.golf = ['roam', 'address', 'flight', 'done'][m]; };
 
 function placeBall(x, z) { B[0] = x; B[2] = z; B[1] = gh(x, z) + BR; B[3] = B[4] = B[5] = 0; B[6] = 0; }
@@ -242,19 +255,23 @@ function golfReset() {
   toBall(1.6);
 }
 // a hole has just been built: its wind, its name on the display, the ball on its tee
+// the wind of the hole in the weather of the day (called again when the weather is changed)
+function golfSky(quiet) {
+  const w = windOf(); WX = HO.wind[0] * w; WZ = HO.wind[1] * w; hEl.wt.textContent = round(w * 2.237) + ' mph';
+  if (!quiet && gMode === 1 && !swPh) { setRef(); hudText(); }
+}
 function golfHole() {
-  WX = HO.wind[0] * HO.wind[2]; WZ = HO.wind[1] * HO.wind[2];
+  golfSky(1);
   const yd = round(hypot(PIN[0] - TEE[0], PIN[1] - TEE[1]) * YD);
   hEl.n.textContent = `Hole ${HN + 1} · Par ${PAR} · ${HO.name}`;
   hEl.u.textContent = `${TH.name} · Hole ${HN + 1} of ${HOLES.length} · ${HO.name} · Par ${PAR} · ${PAR > 3 ? round(APL[APL.length - 1] * YD) : yd} yards`;
-  hEl.wt.textContent = round(HO.wind[2] * 2.237) + ' mph';
   shHas = false; shotShow();
   strokes = 0; holed = false; penalty = false; trN = 0; fade = 0; glT = 1; started = true; swingCancel();
   placeBall(TEE[0], TEE[1]); lieNow = 1; pinD = hypot(PIN[0] - B[0], PIN[1] - B[2]);
   body.classList.remove('won'); setMode(0); hudText();
   document.querySelectorAll('#hp button').forEach((b, i) => b.classList.toggle('on', i === HN));
   document.querySelectorAll('#cp button').forEach((b, i) => b.classList.toggle('on', i === CN));
-  saveRound();
+  saveRound(); bestShow(); skyShow();
 }
 // leave the ball where it lies and go for a walk (or a flight)
 function golfRoam() { if (gMode === 1 || gMode === 3) { swingCancel(); glT = 1; setMode(0); body.classList.remove('won'); F[EYE] = F[CY]; F[VX] = F[VY] = F[VZ] = 0; } }
@@ -319,9 +336,17 @@ const SCORES = ['Albatross', 'Eagle', 'Birdie', 'Par', 'Bogey', 'Double bogey', 
 function holeOut() {
   holed = true; B[1] = gh(PIN[0], PIN[1]) - 0.06; B[0] = PIN[0]; B[2] = PIN[1];
   ROUND[HN] = strokes; saveRound();
+  // was that a best: on this hole, and (if the card is now full) for the round
+  const was = BEST.h[HN], tot = ROUND.every((s) => s) ? ROUND.reduce((a, b) => a + b, 0) : 0, wasR = BEST.r;
+  if (!was || strokes < was) BEST.h[HN] = strokes;
+  if (tot && (!wasR || tot < wasR)) BEST.r = tot;
+  keep(bestKey(), JSON.stringify(BEST)); bestShow();
+  bestNote = (was ? (strokes < was ? `A new best on this hole (it was ${was})` : strokes === was ? 'Equal to your best on this hole' : `Your best on this hole is ${was}`) : 'Your first score on this hole')
+    + (tot ? ' · ' + (wasR ? (tot < wasR ? `a new best round (it was ${wasR})` : tot === wasR ? 'equal to your best round' : `your best round is ${wasR}`) : 'your first full round') : '');
   showCard();
 }
 // the card: how the hole went, the round so far, and the way on
+let bestNote = '';
 const relPar = (d) => (d === 0 ? 'level par' : (d > 0 ? d + ' over' : -d + ' under') + ' par');
 function showCard() {
   const d = strokes - PAR;
@@ -335,6 +360,7 @@ function showCard() {
   });
   const done = n === HOLES.length;
   hEl.sd.textContent = `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'} on a par ${PAR} · ${done ? 'Round' : 'Through ' + n}: ${tot}, ${relPar(tot - par)}`;
+  hEl.sb.textContent = bestNote;
   hEl.sa.textContent = done ? 'New round' : 'Next hole';
   setMode(3); body.classList.add('won'); hudText();
   // the card has buttons: give the mouse back
@@ -342,7 +368,7 @@ function showCard() {
 }
 // on from the card: the next hole not yet played, or after the last one a new round from the first
 function nextHole() {
-  if (ROUND.every((s) => s)) { ROUND.fill(0); loadHole(0, 1); return; }
+  if (ROUND.every((s) => s)) { newRound(); return; }
   let n = (HN + 1) % HOLES.length; while (ROUND[n]) n = (n + 1) % HOLES.length;
   loadHole(n, 1);
 }

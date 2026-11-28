@@ -55,7 +55,7 @@ const tCourse = tex(1024, 1024, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST)
 // uniforms (floats): 0 view-projection, 16 shadow matrix, 32 camera + time, 36 right, 40 up, 44 forward (w: tan half
 // fov x, y, near), 48 sun, 52 resolution, 56 exposure / shafts / detail / warmth of the light, 60 mist level / density / sky seed, 64 wind,
 // 68 the cup (x, z) and the way the hole runs, 72 the ball, 76 the course's weather
-const UBN = 84, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
+const UBN = 88, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
 const ubo = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: UBN * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
 const VF = SS.VERTEX | SS.FRAGMENT;
@@ -109,6 +109,7 @@ const pCard = scenePipe(mCard, 'vs', 'fs', [vbCard, ibInst(3)], { a2c: 1 });
 const pSky = scenePipe(mSky, 'vs', 'fs', [], { strip: true });
 const pWater = scenePipe(mWater, 'vs', 'fs', [], { strip: true, blend: OVER });
 const pMote = scenePipe(mSpr, 'vsMote', 'fsMote', [ibMote], { strip: true, blend: ADD });
+const pRain = scenePipe(mSpr, 'vsRain', 'fsRain', [ibMote], { strip: true, blend: ADD });
 const pBall = scenePipe(mGolf, 'vsBall', 'fsBall', [ibMote], { strip: true });
 const pLine = scenePipe(mGolf, 'vsLine', 'fsLine', [vbLine], { blend: OVER });
 const pBird = scenePipe(mGolf, 'vsBird', 'fsBird', [vbBird, ibBird]);
@@ -172,19 +173,14 @@ let T, Wd, TLO, THI, BD, NB = 0, MST, ibBig, DYN, ibDyn, SUNEL = 0.2, SUNX = 1;
 const SUN = [1, 0, 0];
 const coverAt = (x, z) => Wd.cover[clamp(((x + HW) / (2 * HW) * 512) | 0, 0, 511) + 512 * clamp(((z + HW) / (2 * HW) * 512) | 0, 0, 511)];
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
-// builds hole n: the land, the plants, the light and its baked shadows
-async function buildHole(n) {
-  setHole(n);
-  await say(`${TH.say ? TH.say[0] : 'Raising the dunes'} of the ${ORD[n]}…`, 0.45, 1200);
-  T = genTerrain();
-  await say(`${TH.say ? TH.say[1] : 'Planting sea oats and palmettos'}…`, 0.8, 1800);
-  for (const g of Wd ? Wd.groups : []) g.buf.destroy();
-  Wd = growCoast(T, MDL);
-  await say('Letting the evening light in…', 0.95, 700);
+// Lights the hole that is built for the time of day and the weather chosen: where the sun stands, how warm and how
+// strong it is, the cloud, the haze and the wind, and the shadows baked for that sun. Called when a hole is built,
+// and again whenever the time or the weather is changed in the menu.
+function relight() {
   // the sun, and the box around the island as it sees it: R across; sea bed to treetops (-4 .. 40 m) up and along the light
-  const sn = sunOf(n); SUNEL = sn[1]; SUN[0] = cos(sn[0]) * cos(SUNEL); SUN[1] = sin(SUNEL); SUN[2] = sin(sn[0]) * cos(SUNEL);
+  const sn = sunAt(dayOf(HN)); SUNEL = sn[1]; SUN[0] = cos(sn[0]) * cos(SUNEL); SUN[1] = sin(SUNEL); SUN[2] = sin(sn[0]) * cos(SUNEL);
   // the higher the sun, the cooler the light, and the more the eye closes against it
-  UB[59] = UBS[59] = sn[2]; SUNX = mix(0.62, 1, sn[2]);
+  UB[59] = UBS[59] = sn[2]; SUNX = mix(0.62, 1, sn[2]) * (1 + 0.12 * FOUL);
   {
     const L = SUN, nn = hypot(L[0], L[2]), lr = [L[2] / nn, 0, -L[0] / nn];
     const lu = [L[1] * lr[2] - L[2] * lr[1], L[2] * lr[0] - L[0] * lr[2], L[0] * lr[1] - L[1] * lr[0]];
@@ -198,24 +194,17 @@ async function buildHole(n) {
     for (let i = 0; i < 16; i++) { UBS[16 + i] = m[i]; UB[16 + i] = m[i]; }
     for (let i = 0; i < 3; i++) { UB[48 + i] = UBS[48 + i] = SUN[i]; }
     // the breeze; a little mist over the marsh; the cup and the way the hole runs (for the mowing stripes)
-    UB[64] = UBS[64] = HO.wind[0]; UB[65] = UBS[65] = HO.wind[1]; UB[66] = UBS[66] = 1;
-    UB[60] = SEA + 0.6; UB[61] = TH.haze || 1; UB[62] = ihash(1, 2, 3) * 60;   // (haze: how thick the air is)
+    UB[64] = UBS[64] = HO.wind[0]; UB[65] = UBS[65] = HO.wind[1]; UB[66] = UBS[66] = 1 + 0.7 * FOUL;
+    UB[60] = SEA + 0.6; UB[61] = (TH.haze || 1) + 2 * FOUL; UB[62] = ihash(1, 2, 3) * 60;   // (haze: how thick the air is)
     UB[68] = PIN[0]; UB[69] = PIN[1]; UB[70] = HDX; UB[71] = HDZ; UB[73] = -100;
-    for (let i = 0; i < 4; i++) UB[76 + i] = UBS[76 + i] = TH.th[i];
+    // the course's own weather, or in foul weather: all cloud, grey light, rain (as much as the course gets), wet ground
+    { const rain = FOUL * (TH.rain === undefined ? 1 : TH.rain), W = [mix(TH.th[0], 1.35, FOUL), mix(TH.th[1], 0.9, FOUL), TH.th[2], TH.th[3], rain, FOUL, FOUL * (0.4 + 0.6 * min(rain * 2, 1)), 0];
+      for (let i = 0; i < 4; i++) { UB[76 + i] = UBS[76 + i] = W[i]; UB[84 + i] = UBS[84 + i] = W[4 + i]; } }
     { const b = HO.basins[0]; UB[80] = UBS[80] = b ? b[0] : 0; UB[81] = UBS[81] = b ? b[1] : 0; UB[82] = UBS[82] = b ? b[2] : -1e4; UB[83] = UBS[83] = TH.ridge === undefined ? 1 : TH.ridge; }   // the lake, if the hole has one
     UBS[58] = 1;
     Q.writeBuffer(uboS, 0, UBS);
   }
-  // geometry to the GPU
-  Q.writeBuffer(vbTerrain, 0, T.vb); Q.writeBuffer(ibTerrain, 0, T.ib);
-  TLO = T.lo; THI = T.hi; BD = Wd.bigData; NB = Wd.nb; MST = Wd.mStart;
-  if (ibBig) { ibBig.destroy(); ibDyn.destroy(); }
-  ibBig = buf(BD, BU.VERTEX);                                  // every big thing once, for the shadow bake
-  DYN = new Float32Array(max(NB, 1) * 36); ibDyn = device.createBuffer({ size: DYN.byteLength, usage: BU.VERTEX | BU.COPY_DST });
-  for (const g of Wd.groups) g.buf = buf(g.data, BU.VERTEX);
-  Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
-  Q.writeTexture({ texture: tCourse }, T.cm, { bytesPerRow: 8192 }, [1024, 1024]);
-  { // shadows are baked once per hole: ground, every tree, and (on High) the clumps of sea oats
+  { // shadows are baked for where the sun stands: ground, every tree, and (on High) the clumps of sea oats
     const e = device.createCommandEncoder();
     const r = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: tShadow.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });
     r.setBindGroup(0, bg0s);
@@ -229,6 +218,26 @@ async function buildHole(n) {
     r.end();
     Q.submit([e.finish()]);
   }
+}
+// builds hole n: the land, the plants, the light and its baked shadows
+async function buildHole(n) {
+  setHole(n);
+  await say(`${TH.say ? TH.say[0] : 'Raising the dunes'} of the ${ORD[n]}…`, 0.45, 1200);
+  T = genTerrain();
+  await say(`${TH.say ? TH.say[1] : 'Planting sea oats and palmettos'}…`, 0.8, 1800);
+  for (const g of Wd ? Wd.groups : []) g.buf.destroy();
+  Wd = growCoast(T, MDL);
+  await say('Letting the evening light in…', 0.95, 700);
+  // geometry to the GPU
+  Q.writeBuffer(vbTerrain, 0, T.vb); Q.writeBuffer(ibTerrain, 0, T.ib);
+  TLO = T.lo; THI = T.hi; BD = Wd.bigData; NB = Wd.nb; MST = Wd.mStart;
+  if (ibBig) { ibBig.destroy(); ibDyn.destroy(); }
+  ibBig = buf(BD, BU.VERTEX);                                  // every big thing once, for the shadow bake
+  DYN = new Float32Array(max(NB, 1) * 36); ibDyn = device.createBuffer({ size: DYN.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+  for (const g of Wd.groups) g.buf = buf(g.data, BU.VERTEX);
+  Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
+  Q.writeTexture({ texture: tCourse }, T.cm, { bytesPerRow: 8192 }, [1024, 1024]);
+  relight();
   for (const g of Wd.groups) g.data = 0; // the GPU has its own copies now
   Wd.gm = T.vb = T.ib = T.cm = 0;
   BIRDS.reset(); BEASTS.reset(); setPoses(); golfHole();
@@ -479,6 +488,7 @@ function render() {
   r.setPipeline(pWater); r.draw(4);
   golfDraw(r, 1);
   r.setPipeline(pMote); r.setVertexBuffer(0, ibMotes); r.draw(4, nMote);
+  if (UB[84] > 0) { r.setPipeline(pRain); r.draw(4, nMote); }   // rain, when it is raining
   r.end();
   // light shafts
   r = e.beginRenderPass(passRays); r.setPipeline(pRays); r.setBindGroup(0, bgRays); r.draw(3); r.end();
@@ -724,8 +734,24 @@ $('sa').onclick = () => { sound(); if (!mob) capture(); nextHole(); };
 $('sw').onclick = () => { walkOff(); if (!mob) capture(); };
 // any hole can be played from the menu
 // any course too: it opens at the hole its round had reached
-COURSES.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.name; b.onclick = () => { if (i === CN) return; sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(-1, 1, i); }; $('cp').append(b); });
+COURSES.forEach((c, i) => { const b = document.createElement('button'); b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = c.name; b.onclick = () => { if (i === CN) return; sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(-1, 1, i); }; $('cp').append(b); });
 $('hp').querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sound(); bGo.textContent = 'Resume'; if (!mob) capture(); loadHole(i, 1); }; });
+$('bn').onclick = () => { sound(); bGo.textContent = 'Resume'; if (!mob) capture(); newRound(); };
+// the tabs under the start button: each opens its panel, or shuts it if it is the one open
+{ const g = $('g'), tb = [...$('mt').querySelectorAll('button')]; tb.forEach((b, i) => { b.onclick = () => { sound(); g.dataset.t = g.dataset.t === '' + i ? '' : i; tb.forEach((x, j) => { x.className = g.dataset.t === '' + j ? 'on' : ''; }); }; }); }
+// The sky: the time of day on a slider, the weather on a switch. With Auto lit the day passes with the round, and the
+// slider shows where it has got to; moving the slider fixes the time for every hole. Either change relights the hole
+// at once (the shadows are baked again), and both are kept between visits
+const skyEl = { s: $('tod'), l: $('tl'), a: $('ta'), w: [...$('wq').querySelectorAll('button')] };
+let skyDue = false;
+function skyShow() {
+  skyEl.s.value = round(dayOf(HN) * 100); skyEl.l.textContent = TOD < 0 ? dayName(dayOf(HN)) + ' · with the round' : dayName(TOD);
+  skyEl.a.className = TOD < 0 ? 'on' : ''; skyEl.w.forEach((b, i) => { b.className = i === FOUL ? 'on' : ''; });
+}
+const skySet = () => { keep('majesticgolfSky', TOD + ',' + FOUL); skyShow(); if (loading || skyDue) return; skyDue = true; requestAnimationFrame(() => { skyDue = false; if (!loading) { relight(); golfSky(); } }); };
+skyEl.s.oninput = () => { TOD = skyEl.s.value / 100; skySet(); };
+skyEl.a.onclick = () => { sound(); TOD = -1; skySet(); };
+skyEl.w.forEach((b, i) => { b.onclick = () => { sound(); FOUL = i; skySet(); }; });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => reload(2 - i); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) body.classList.add('p'); else { body.classList.remove('p'); if (!mob && !EMBED && gMode !== 3 && !bookOpen) ui(true); } });

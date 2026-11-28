@@ -45,12 +45,29 @@ function setHole(n) {
   // (what the hole says, over what its course says, over the defaults)
   const d = TH.def;
   HO = { ...HDEF, ...d, ...h, shore: { ...HDEF.shore, ...d.shore, ...h.shore }, dune: { ...HDEF.dune, ...d.dune, ...h.dune }, trees: { ...HDEF.trees, ...d.trees, ...h.trees }, mt: { ...HDEF.mt, ...d.mt, ...h.mt } };
-  PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = HO.pin;
+  // (the hole's own seed first: the pins are drawn from it, and must not depend on which hole was looked at last)
+  reseed(HO.seed);
+  PAR = HO.par; TEE = HO.tee; GRN = HO.green.c; PIN = pinsOf()[(PINR + n) % 3];
   HLEN = hypot(GRN[0] - TEE[0], GRN[1] - TEE[1]); HDX = (GRN[0] - TEE[0]) / HLEN; HDZ = (GRN[1] - TEE[1]) / HLEN;
   AP = [TEE, ...(PAR > 3 ? HO.fair : []), GRN];
   const l = hypot(AP[1][0] - TEE[0], AP[1][1] - TEE[1]); TDX = (AP[1][0] - TEE[0]) / l; TDZ = (AP[1][1] - TEE[1]) / l;
   APL = [0]; for (let i = 1; i < AP.length; i++) APL.push(APL[i - 1] + hypot(AP[i][0] - AP[i - 1][0], AP[i][1] - AP[i - 1][1]));
-  reseed(HO.seed);
+}
+// A green has three pins: the one its hole was laid out with, and two more found by rule. Places on the green are
+// tried in an order fixed by the hole's seed, and one is taken if it has 3.5 m of green all round it, lies on a slope
+// gentle enough for a ball to stay by the cup, and is 6 m from the pins already found (a second pass asks for less).
+// Which pin a green shows changes from round to round: PINR counts the rounds, and hole n shows pin (PINR + n) % 3.
+let PINR = 0;
+function pinsOf() {
+  const g = HO.green, P = [HO.pin];
+  for (let pass = 0; pass < 2 && P.length < 3; pass++) for (let k = 0; k < 60 && P.length < 3; k++) {
+    const a = ihash(HO.seed, k, 7) * TAU, r = g.r * (0.2 + 0.55 * ihash(HO.seed, k, 9)), x = round((GRN[0] + cos(a) * r) * 10) / 10, z = round((GRN[1] + sin(a) * r) * 10) / 10;
+    const sl = hypot(greenH(x + 0.5, z) - greenH(x - 0.5, z), greenH(x, z + 0.5) - greenH(x, z - 0.5));
+    if (sdGreen(x, z) < 3.5 || sl > (pass ? 0.055 : 0.032) || P.some((p) => hypot(p[0] - x, p[1] - z) < (pass ? 4 : 6))) continue;
+    P.push([x, z]);
+  }
+  while (P.length < 3) P.push(HO.pin);
+  return P;
 }
 // the point `s` metres along the line of play, into P2 (x, z); and how far along it the point nearest to (x, z) is
 const P2 = new Float64Array(2);
