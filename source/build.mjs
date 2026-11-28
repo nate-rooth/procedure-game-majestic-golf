@@ -31,9 +31,11 @@ if (readable) {
   js = js.replace(/\/\*wgsl\*\/`([^`]*)`/g, (_, w) => '`' + minWgsl(w) + '`');
   const code = transformSync(wrap(js), { minify: true, target: 'es2022', legalComments: 'none' }).code.trim();
   const css = (_, s) => '<style>' + transformSync(s, { loader: 'css', minify: true }).code.trim();
-  html = tpl.replace(/<style>([^]*?)(?=<\/style>)/, css).replace(/>\s+</g, '><').replace('/*SCRIPT*/', () => code).replace(/<script>\s+/, '<script>').replace(/\s+<\/script>/, '</script>');
+  html = tpl.replace(/<!--\/?install[^]*?-->\s*/g, '').replace(/<style>([^]*?)(?=<\/style>)/, css).replace(/>\s+</g, '><').replace('/*SCRIPT*/', () => code).replace(/<script>\s+/, '<script>').replace(/\s+<\/script>/, '</script>');
 }
 if (artifact) {
+  // (an artifact is shown inside another page: it cannot be installed, so the home-screen links go)
+  html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '').replace(/<meta name="(apple-)?mobile-web-app-[^>]*>\s*/g, '').replace(/<!--\/?install[^]*?-->\s*/g, '');
   html = html.replace(/^<!doctype html>\s*<html[^>]*>\s*<head>\s*/i, '').replace(/<meta charset="utf-8">\s*/, '').replace(/<meta name="viewport"[^>]*>\s*/, '')
     .replace(/<meta name="theme-color"[^>]*>\s*/, '').replace('</title>', '</title><meta name="claude:viewport-fit-sides" content="cover">')
     .replace(/<\/head>\s*<body[^>]*>\s*/, '').replace(/<\/body>\s*<\/html>\s*$/, '');
