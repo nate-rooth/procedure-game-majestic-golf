@@ -4,7 +4,7 @@
 
 There are six courses, nine holes each: **Sea Oats Island**, a lowcountry ocean course of dunes, palmettos and salt marsh; **Dunmara Links**, a rough, windy links of cliffs, gorse and pot bunkers on a northern shore; **Kestrel Falls**, a mountain course of autumn woods, waterfalls and blue ridges; **Longleaf**, an old sandhills course of tall pines, sand and crowned greens; **Willow Bend**, the friendly course down the street; and **Mor Bagh**, an old course among tombs and thorn scrub, with peacocks and spotted deer.
 
-All of it is made by code: no images, no 3D models, no sound files. The whole game is **one 191 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
+All of it is made by code: no images, no 3D models, no sound files (even the home-screen icon is drawn by a script). The whole game is **one 192 KB HTML file**. Each hole is its own stretch of land, grown when you step onto its tee, and it is the same every time you come back.
 
 ![The tee shot coming down on the green](screenshots/flight.jpg)
 
@@ -15,6 +15,17 @@ All of it is made by code: no images, no 3D models, no sound files. The whole ga
 3. Wait a few seconds while the island is raised, then press **Tee off**.
 
 Nothing to install, and it works offline. It needs a browser with **WebGPU**. If you see *"This scene needs WebGPU"*, update your browser or switch to Chrome / Edge.
+
+### On a phone or tablet: put it on the home screen
+
+Once the game is on a web address of its own (see below), it can sit on a home screen like an app: its own icon, full screen with no browser bars, and it opens without a network after the first visit.
+
+- **iPhone and iPad:** open the address in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android:** open it in Chrome, tap the menu, then **Add to Home screen** (or **Install app**).
+
+The installed game keeps its own saved rounds and settings, apart from the browser's. When a new version is put up, it shows the next time the game is opened with a network.
+
+**It needs a web address.** A file opened from disk cannot be installed, and neither can a page shown inside another page. The files to put on any web host that serves `https` are `index.html`, `manifest.webmanifest`, `sw.js` and the `icons` folder, side by side. With GitHub Pages that is one setting: *Settings → Pages → Deploy from a branch → `main`, `/ (root)`*, after which the game is at `https://<owner>.github.io/<repository>/`.
 
 ## Sea Oats Island
 
@@ -89,7 +100,7 @@ A ball in a stream is a ball in the water, as in a lake. Uphill and downhill mat
 
 ## Longleaf
 
-An old sandhills course, and the hard one. The land rolls gently under tall longleaf pines. There is no rough: beside every fairway lies bare sand with tufts of wiregrass and drifts of pine straw, and small scrub oaks in their autumn colour. The fairways are wide. The greens are the test: each is crowned like an upturned saucer, highest in the middle and falling away off every edge, and round each is a bank of close-mown turf with nothing to stop a ball. A shot that is a little long, short or wide runs off and away, and the one back has to be played up onto the crown.
+An old sandhills course, and the hard one. The land rolls gently under tall longleaf pines. There is no rough: beside every fairway lies bare sand with tufts of wiregrass and drifts of pine straw, and small scrub oaks in their autumn colour. The fairways are wide. The greens are the test: each is crowned like a turtle's back. The top is domed: nearly level in the middle, falling away faster towards every edge. Off the edge the ground eases down again over a soft shoulder of close-mown turf, two or three feet in eight paces, so that each green stands a little proud of the land round it, five to seven feet from the foot of the shoulder to the middle of the green. It is not a mound: you see it from back down the fairway as a low, rounded plateau, darker where it slopes. Nothing on the shoulder stops a ball. A shot that is a little long, short or wide runs off and down, and the one back has to be played up onto the crown. A still ball will stay put on only a third to two thirds of each green: the middle of it.
 
 | # | Hole | Par | Yards | |
 |---|---|---|---|---|
@@ -111,6 +122,7 @@ The ground is firm, so the ball runs further here than anywhere else, on the fai
 |---|---|
 | ![Pine Straw, the first tee at sunrise](screenshots/pine-first.jpg) | ![Mill Pond](screenshots/pine-pond.jpg) |
 | ![The last green](screenshots/pine-home.jpg) | ![Turtleback in the yardage book: the lines and arrows show the crown](screenshots/pine-book.jpg) |
+| ![Turtleback from beside it](screenshots/pine-turtle.jpg) | ![Deception, coming up the fairway](screenshots/pine-deception.jpg) |
 
 ## Willow Bend
 
@@ -201,8 +213,10 @@ Judging the shot is yours. The display tells you what a caddie would: how far th
 **Three taps make a swing**, always three, as in the classic golf games:
 
 1. **Tap** and the marker runs up the bar: the backswing.
-2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes about 1.3 seconds to reach the far end. For a full swing, tap as it reaches the far end, where it rests for a moment. Nothing is set for you: left alone, the marker runs back, still waiting for this tap, and if it gets all the way back the swing is called off with no stroke played.
+2. **Tap again** to set how far the ball goes. The bar measures distance: its far end is the full carry of the club in hand, which is shown beside the club's name ("7 Iron · 157 yd"), and the ticks are a quarter, a half and three quarters of that. The marker takes about a second to reach the far end, and quickens as it gets there. For a full swing, tap just as it arrives: it hardly rests there. Nothing is set for you: left alone, the marker runs back, still waiting for this tap, and if it gets all the way back the swing is called off with no stroke played.
 3. The marker runs back down. **Tap once more as it crosses the line** it started from. On the line, in the pale band, the shot flies straight. Early and it slides right; late and it turns left; the further off, the more it bends and the less it carries, most of all with the long clubs and from a poor lie. No third tap at all is a weak pull.
+
+**A full swing has to be caught.** The marker climbs faster the nearer it gets to full, 2.7 times as fast at the top of the bar as at the bottom, and it hardly rests there before it starts back. The lower half of the bar is unhurried, so a half swing or a short putt is easy to pick out; the last tenth goes by in a twentieth of a second.
 
 No two swings have quite the same tempo: each time, the marker runs a little faster or slower than the last, by up to about an eighth either way from a good lie and more from rough or sand, and the way down has a pace of its own. So the swing has to be watched, not counted.
 
@@ -284,11 +298,11 @@ While it runs, the scene aims for 60 fps by lowering first the resolution and th
 
 The game was built and tested in a headless Chromium with **software** WebGPU, which can't show a canvas, so every picture here was rendered off screen (the `?cap` switch) at 1280×720 on High detail.
 
-What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. The animals of Mor Bagh were watched by script: left alone for two minutes they graze about half the time, drift a few yards and never leave dry ground; walked up to, every deer of a herd was running within a second and they resettled 32 to 39 metres away. On Longleaf the robot went round in level par, and approach shots played a little long, short and wide of every pin were measured: 52% finish on the green there, against 76% on Sea Oats Island.
+What that covered: the page loads and runs without errors on all three detail levels; all nine holes are built one after another in the same page and each was played out by a robot that takes the suggested club, aim and swing (it goes round in about par, so every hole can be finished and no suggested shot ends in the water); holes were also played by script with real key presses and with touch on an emulated phone (tee shot, bunker, putt, holing out, a ball in the water, restart); the three-tap swing was tapped through with keys and with the touch button (on the line, early, with no second tap and with no third), and a club struck at a quarter, half, three quarters and all of the bar was measured to land about that share of its carry; full shots were played onto a green with each kind of club and how far they ran on was measured (a wedge a yard or two, a 7 iron about 8, a 4 iron about 13, a sand wedge out of sand about 6); the yardage book was opened from the tee and from where a ball lay, on a computer and on an emulated phone, and paged through every hole; the card's buttons, the hole buttons in the menu and the saved round do what they should; walking, flying and the viewpoints behave as described; the sound graph runs without errors. On the mountain course, the robot played out all nine holes (28 strokes against a par of 34), and the course was switched to, played, scored and paged through in its yardage book on an emulated phone. On Willow Bend the robot went round in 25, ten under par, and on Mor Bagh in 28. The animals of Mor Bagh were watched by script: left alone for two minutes they graze about half the time, drift a few yards and never leave dry ground; walked up to, every deer of a herd was running within a second and they resettled 32 to 39 metres away. On Longleaf the robot went round in 32, and approach shots played a little long, short and wide of every pin were measured: 55% finish on the green there, against 76% on Sea Oats Island. Its greens were measured too: they stand 1.5 to 2.3 metres above the ground eight metres off their edges, and a still ball stays put on 32% to 70% of their surface. Served from a local web address, the page's install details were read back from the browser: the manifest loads with no errors, Chrome reports nothing that would stop it being installed, the icons are the sizes they say, and with the network switched off the game reloads from the copy it kept. The swing bar was timed a millisecond at a time: a tap gets 98% of the bar or better for about 60 ms of each swing (when the marker climbed at one pace and rested at the top, it was about 200 ms).
 
 With all six courses in, the robot played all 54 holes in one sitting and holed out on every one: 32, 32, 31, 34, 26 and 29 strokes against pars of 33, 34, 34, 35, 35 and 35.
 
-What it could not cover, so treat these as untested: **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
+What it could not cover, so treat these as untested (installing on a real iPhone, iPad or Android phone is among them): **frame rate on a real graphics card**, how long a hole takes to grow on a real machine, how the **sound** actually sounds, how the **swing timing feels** at full speed, a **real phone**, and browsers other than Chromium. If the graphics card rejects something, the first error is printed in the top left corner of the page.
 
 ## Make it your own
 
@@ -319,17 +333,19 @@ Address switches: `?course=1` or `?course=2` opens on that course, `?hole=1` to 
 | [`source/src/quality.js`](source/src/quality.js) | The detail levels and the seed |
 | [`source/src/math.js`](source/src/math.js) | Noise, random numbers and mesh-building helpers |
 | [`source/template.html`](source/template.html) | The page around the scene: menu, golf display and their styles |
+| [`manifest.webmanifest`](manifest.webmanifest), [`sw.js`](sw.js), [`icons/`](icons) | What a phone needs to put the game on its home screen: its name and icon, and the small worker that keeps a copy for when there is no network |
+| [`source/icons.mjs`](source/icons.mjs) | Draws the icon (`npm run icons`) |
 
 Some easy first tweaks:
 
 - **Sun colour:** `sunc` in `shaders.js`
 - **Haze and brightness:** `FA` in `shaders.js`, `EXPO` and `RAYS` in `main.js`
 - **The sun's path through the round:** `sunOf` in `holes.js`; a hole's breeze: its `wind`
-- **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`, `crown`) in `holes.js`
+- **Where a pin is, how a green rolls:** `pin` and `green` (`tilt`, `und`, `tier`, `crown`, `bank`) in `holes.js`; the shape of a crowned green: `CROWNP`, `BANK` and `BANKW` in `terrain.js`
 - **A course's look and weather:** its entry in `COURSES` in `holes.js`: which trees, how much cloud and haze, how dry, how firm, how high the sun gets
 - **Streams, cliffs, lakes, ruins:** a hole's `streams`, `ledges`, `basins` and `ruins` in `holes.js`
 - **How far each club goes and how much it spins:** the `CLUBS` table in `golf.js`
-- **How fast the swing marker moves:** `SW_UP` and `SW_DN` in `golf.js`
+- **How fast the swing marker moves:** `SW_UP` and `SW_DN` in `golf.js`; how much it quickens towards full: `SW_ACC`
 - **How fast the green is:** the fourth number of `L_D` in `golf.js`
 
 ## Credits and license

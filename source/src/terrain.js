@@ -78,12 +78,15 @@ const sdBunk = (x, z) => { let d = -1e9; for (const b of HO.bunk) { const dx = x
 // how far into a lagoon (x, z) is: < 1 inside, 1 at its bank
 const lagQ = (x, z) => { let q = 1e9; for (const l of HO.lag) { const dx = x - l[0], dz = z - l[1], c = cos(l[4]), s = sin(l[4]); q = min(q, hypot((dx * c - dz * s) / l[2], (dz * c + dx * s) / l[3])); } return q; };
 // the height the green is built to: tilted, with soft swells across it, and on some a step between two levels
+const CROWNP = 2.6, BANK = 0.75, BANKW = 7.5;   // the shape of a crowned green's dome; the drop of its bank and how wide that is, metres
 const greenH = (x, z) => {
   const g = HO.green, dx = x - GRN[0], dz = z - GRN[1], u = g.und;
   let h = g.h + g.tilt[0] * dx + g.tilt[1] * dz + u[0] * sin(dx * u[1] + u[3]) * cos(dz * u[2] + u[4]);
   if (g.tier) h += g.tier[1] * (sstep(-3.2, 3.2, dx * cos(g.tier[0]) + dz * sin(g.tier[0]) - g.tier[2]) - 0.5);
-  // (crown: the green is domed like an upturned saucer, highest in the middle and falling away off every edge)
-  if (g.crown) h += g.crown * (1 - min((dx * dx + dz * dz) / (g.r * g.r), 2.6));
+  // (crown: the green is a turtle's back. Its top is domed, nearly level in the middle and falling away faster towards
+  // every edge; and off the edge the ground drops again down a steep bank, `bank` metres in a few paces, so that the
+  // whole green stands up out of the land round it)
+  if (g.crown) { h += g.crown * (1 - pow(min((dx * dx + dz * dz) / (g.r * g.r), 1), CROWNP / 2)); const sd = sdGreen(x, z); if (sd < 0) h -= (g.bank || BANK) * sstep(0, BANKW, -sd); }
   return h;
 };
 // what a ball lies on: 0 rough, 1 fairway or tee, 2 fringe, 3 green, 4 bunker, 5 sand, 6 marsh, 7 water
@@ -140,7 +143,7 @@ function genTerrain(coarse) {
   // fairway, the green), as a hole is benched into a slope. Cliffs step it, lakes are let into it (level 0 is the
   // hole's lowest water), and round the edge of the map it climbs to a rim of ridges, except where a view is left
   // open: there it falls away.
-  const inland = HO.land > 0, M = HO.mt, APH = AP.map((p, i) => (i === 0 ? TEE[2] : i === AP.length - 1 ? HO.green.h : p[3]));
+  const inland = HO.land > 0, M = HO.mt, gFoot = HO.green.h - (HO.green.crown ? HO.green.bank || BANK : 0), APH = AP.map((p, i) => (i === 0 ? TEE[2] : i === AP.length - 1 ? gFoot : p[3]));   // (the land comes in at the foot of a crowned green's bank)
   for (let i = 1; i < AP.length - 1; i++) if (APH[i] === undefined) { let j = i + 1; while (APH[j] === undefined) j++; APH[i] = mix(APH[i - 1], APH[j], (APL[i] - APL[i - 1]) / (APL[j] - APL[i - 1])); }
   const gaps = HO.streams.map((s) => atan2(s[s.length - 1], s[s.length - 2]));   // the bearings streams leave the map on
   const zoneIn = (x, z) => {
@@ -175,7 +178,7 @@ function genTerrain(coarse) {
   // --- sandy waste: low hummocks. Mounds are extra dunes, hollows are scooped out of the sand
   const waste = (x, z) => { let w = 0; for (const a of HO.waste) w = max(w, sstep(-3, 2, a[4] + 10 * (fbm2(x * 0.06, z * 0.06, 2, 15) - 0.5) - sdSeg(x, z, a[0], a[1], a[2], a[3]))); return w * sstep(1.0, 1.3, lagQ(x, z)); };
   const mound = (x, z) => { let w = 0; for (const m of HO.mounds) w = max(w, sstep(m[2] * 1.15, m[2] * 0.3, hypot(x - m[0], z - m[1]))); return w; };
-  const gFront = greenH(GRN[0], GRN[1]) - 0.25;
+  const gFront = HO.green.crown ? gFoot - 0.1 : greenH(GRN[0], GRN[1]) - 0.25;
   // --- tidal creeks wind down to the river
   const creeks = [];
   for (const c of HO.creeks) {
@@ -236,7 +239,7 @@ function genTerrain(coarse) {
     const dt = hypot(x - TEE[0], z - TEE[1]);
     if (dt < tR + 10) { const dn = dt + 9 * (fbm2(x * 0.05 + 3, z * 0.05, 3, 13) - 0.5) * sstep(6, 14, dt); h = mix(h, tH, sstep(tR, tF, dn) * (1 - 0.35 * sstep(tF, tR, dn))); const s = sdTee(x, z); if (s > -1.5) h = mix(h, tH, sstep(-1.5, 0, s)); }
     // the green is a plateau with shoulders; bunkers are scooped out, with a lip
-    const g = sdGreen(x, z); if (g > -11) h = mix(h, greenH(x, z), sstep(-11, 0.8, g));
+    const g = sdGreen(x, z), gw = HO.green.crown ? 15 : 11; if (g > -gw) h = mix(h, greenH(x, z), sstep(-gw, 0.8, g));
     const b = sdBunk(x, z); if (b > -4) h += 0.2 * exp(-pow((b + 1.1) / 0.9, 2)) - HO.bunkD * sstep(-0.4, 2.8, b);
     // beyond the island the sea bed falls away, so the edge of the world lies in deep water
     const e = max(abs(x), abs(z)) - 220; if (e > 0 && !inland) h = min(h, mix(h, -7, sstep(0, 16, e)));

@@ -14,4 +14,7 @@ await say(HO.land ? 'Listening to the falls…' : 'Listening to the surf…', 1,
 BIRDS.update(0); render(); await Q.onSubmittedWorkDone();
 setTimeout(keep, 15e3, 'majesticgolfLoad', ''); // the load counts as survived after 15 s of frames
 loading = false; ui(true);
+// On a web address of its own the game can be put on a home screen. This keeps a copy of it there, so that it opens
+// without a network (nothing to do when the page is a file on disk, or is shown inside another page)
+if (!EMBED && isSecureContext && location.protocol.startsWith('http') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });

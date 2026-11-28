@@ -247,6 +247,9 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let s2 = (ss(-.3, .3, sin((ac + al) * 1.11)) + ss(-.3, .3, sin((ac - al) * 1.11))) - 1.;
   let tex = .88 + .24 * C.b;
   alb = mix(alb, mix(mix(mix(vec3f(.040, .090, .028), vec3f(.064, .086, .036), dry * .7) * (1. + .13 * s1), mix(vec3f(.042, .095, .030), vec3f(.062, .088, .036), dry * .7), fr0) * tex, mix(vec3f(.052, .112, .040), vec3f(.060, .100, .042), dry * .6) * (1. + .07 * s2) * (.94 + .12 * C.b), gr0), turf);
+  // on and round a green the turf is darker where it slopes, as close-mown grass looks when it tilts away from the
+  // eye: that is what shows a crown, a shoulder or a bank for what it is
+  alb *= mix(1., mix(.74, 1., ss(.985, .9995, n0.y)), turf * ss(-13., -8., cm.g));
   // bunkers: pale raked sand
   let rk = .5 + .5 * sin(p.x * 14. + sin(p.y * 1.7) * 2.5);
   alb = mix(alb, vec3f(.52, .47, .37) * (.85 + .2 * hgt + .1 * rk * fk), bunk);

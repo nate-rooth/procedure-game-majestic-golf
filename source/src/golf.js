@@ -181,7 +181,10 @@ const onTee = () => sdTee(B[0], B[2]) > -0.3, topClub = () => (onTee() ? 0 : 1);
 // the club for the shot at hand: the putter on the green, else the shortest club that reaches the target
 function pickClub() {
   // on the green: the shortest length of putter that leaves room to spare
-  if (lieNow === 3 || (lieNow === 2 && pinD < 14)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6) c = i; return c; }
+  // (a putt that has to climb needs more of a stroke, a good 12 m of it for every metre up; and from the fringe at
+  // the foot of a bank the putter is not the club at all)
+  const up = max(gh(PIN[0], PIN[1]) - B[1], 0);
+  if (lieNow === 3 || (lieNow === 2 && pinD < 14 && up < 0.5)) { let c = PUTTER; for (let i = PUTTER; i < CLUBS.length; i++) if (CLUBS[i][4] * 0.3048 >= pinD * 1.3 + 0.6 + up * 12) c = i; return c; }
   // elsewhere: the shortest club that reaches, so the swing wanted is most of the bar (the chip only off short grass)
   let c = topClub(); for (let i = c; i < PUTTER; i++) if (CLUBS[i][4] / YD * L_P[lieNow] * 0.93 >= tgtD && (i !== CHIP || lieNow === 1 || lieNow === 2)) c = i;
   return c;
@@ -265,17 +268,22 @@ const golfBusy = () => gMode === 2;
 // started from, and the third tap, as it crosses, is the strike. On the line the shot flies straight. Early, and the
 // face is still open: the ball slides right. Late, and it has closed: the ball turns left. Not at all, and it is a
 // weak pull.
-// (the marker takes 1.3 seconds to the top, slow enough to pick out a half swing or a short putt, and 1.1 to come
-// back down)
+// (the marker takes about a second to the top, the lower half of the way slowly enough to pick out a half swing or
+// a short putt, and 1.1 seconds to come back down from there)
 const SW_UP = 1 / 1.3, SW_DN = 0.9, SW_OVER = -0.14, SWEET = 0.025;
 // No two swings have quite the same tempo. Each one draws its own pace for the way up and, separately, for the way
 // down: within SW_VAR of the usual from a good lie, and more from a poor one, where a swing is harder to repeat
 // (about a fifth either way from rough, a quarter from sand). The pace holds steady through that part of the swing.
 const SW_VAR = 0.12;
 let swK1 = 1, swK2 = 1;
+// The marker climbs faster the nearer it gets to full: 2.7 times as fast at the top of the bar as at the bottom, and
+// it hardly rests there, so a full swing has to be caught and is not just there for the taking. The lower half of
+// the bar is unhurried, for a half swing or a short putt. The way down to the strike is at one pace.
+const SW_ACC = 1.7;
+const swUp = (u) => SW_UP * swK1 * (1 + SW_ACC * pow(clamp(u, 0, 1), 4));   // the marker's pace on the way up, at u
 let swPh = 0, swU = 0, swP = 0;        // 0 waiting, 1 power still to be set, 2 coming down to the strike; where the marker is; the power set
 let swDir = 1, swHold = 0;             // while the power is being set: which way the marker runs, and its rest at the far end
-const SW_REST = 0.14;
+const SW_REST = 0.04;
 const barX = (u) => 14 + u * 86 + '%';
 const SWT = [['Space to start the swing', 'Space again to set the power', 'Space once more, on the line'], ['Tap Swing to start', 'Tap again to set the power', 'Tap once more, on the line']][mob ? 1 : 0];
 function swingShow() { hEl.pk.style.left = barX(swU); hEl.pf.style.transform = `scaleX(${swPh === 2 ? swP : swPh ? max(swU, 0) : 0})`; hEl.ph.textContent = SWT[swPh]; }
@@ -285,7 +293,7 @@ function swingTap() {
   // the marker has moved on since the last frame was drawn: count that in, so a tap is judged by when it was made
   let lag = (performance.now() - F[LAST]) / 1000; if (!(lag > 0 && lag < 0.05)) lag = 0;
   if (swPh === 0) { const v = SW_VAR + L_S[lieNow] * 4; swPh = 1; swU = 0; swP = 0; swDir = 1; swHold = 0; swK1 = 1 + (Math.random() * 2 - 1) * v; swK2 = 1 + (Math.random() * 2 - 1) * v; }
-  else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * SW_UP * swK1 * swDir, 0.04, 1); swU = swP; swPh = 2; }
+  else if (swPh === 1) { swP = clamp(swHold > 0 ? 1 : swU + lag * swUp(swU) * swDir, 0.04, 1); swU = swP; swPh = 2; }
   else { strike(swP, swU - lag * SW_DN * swK2); return; }
   swingShow();
 }
@@ -398,7 +406,7 @@ function golfTick(dt) {
   if (swPh === 1) {
     // up to the far end, a short rest there, and back: the power is whatever the second tap finds
     if (swHold > 0) { if ((swHold -= dt) <= 0) swDir = -1; }
-    else { swU += dt * SW_UP * swK1 * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
+    else { swU += dt * swUp(swU) * swDir; if (swU >= 1) { swU = 1; swHold = SW_REST; } else if (swU <= 0) { swingCancel(); note('No power set · swing called off'); } }
     if (swPh) swingShow();
   }
   else if (swPh === 2) { swU -= dt * SW_DN * swK2; if (swU <= SW_OVER) strike(swP * 0.85, SW_OVER); else swingShow(); }
