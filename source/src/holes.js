@@ -40,7 +40,17 @@ const HDEF = {
 // [bearing, height] in radians, and how warm the light is (1 = the gold of a low sun, less as it climbs).
 // A course's theme says how high its sun gets (sunArc).
 // (and how low it starts and ends: among tall trees it has to stand higher to reach the fairways)
-const sunOf = (n) => { const t = n / (HOLES.length - 1), lo = TH.sunLow || [0.215, 0.13], el = mix(lo[0], lo[1], t) + TH.sunArc * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
+const sunAt = (t) => { const lo = TH.sunLow || [0.215, 0.13], el = mix(lo[0], lo[1], t) + TH.sunArc * sin(PI * t); return [mix(0.62, 2.96, t), el, sstep(0.75, 0.2, el)]; };
+const sunOf = (n) => sunAt(n / (HOLES.length - 1));   // (where the sun stands on hole n when the day passes with the round)
+// The sky a round is played under, chosen in the menu and kept between visits.
+// TOD: the time of day, from 0 (sunrise) to 1 (sunset). Below zero, the day passes with the round as above.
+// FOUL: 0 fair weather; 1 foul: low cloud and rain, thick air, more wind, soft wet ground.
+let TOD = -1, FOUL = 0;
+try { const s = (localStorage.majesticgolfSky || '').split(','); if (s.length === 2) { TOD = +s[0] >= 0 ? clamp(+s[0], 0, 1) : -1; FOUL = s[1] === '1' ? 1 : 0; } } catch {}
+const dayOf = (n) => (TOD < 0 ? n / (HOLES.length - 1) : TOD);
+const DAYS = ['Sunrise', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Late afternoon', 'Sunset'], dayName = (t) => DAYS[round(t * (DAYS.length - 1))];
+// the wind a hole has in this weather, m/s; and how much sooner the ground stops a ball than on a firm dry day
+const windOf = () => HO.wind[2] * (1 + 0.5 * FOUL) + FOUL, softOf = () => (TH.firm || 1) * (1 + 0.3 * FOUL);
 const WIDE = { c: 0.0003, nc: 0.0004, xe: 222, ek: 2.2 };   // a long straight stretch of island, for the longer holes
 const C_SEA = [
   { name: 'Sea Oats', par: 3, seed: 0,
@@ -369,7 +379,7 @@ const COURSES = [
     def: { land: 1, houses: 1, bunkD: 0.42, mt: { h0: 5.5, amp: 1.5, f: 0.006, cor: 0.85, cw: [20, 60], rim: 4, rim0: 160, floor: 1.6 }, trees: { k: 0.4, gap: 34 } }, say: ['Rolling out the lawns', 'Planting shade trees and willows'],
     models: ['shade', 'willow', 'pine', 'myrtle', 'house'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.4, pelicans: 0,
     mix: { ham: [['willow', 1]], dune: [['shade', 1]], up: [['shade', 0.88], ['pine', 1]] } },
-  { name: 'Mor Bagh', about: 'An old course among tombs, thorn scrub and peacocks', holes: C_BAGH, th: [0.1, 0.1, 0.62, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.05, haze: 2.3, songbirds: 0.5, peacock: 1, kites: 11,
+  { name: 'Mor Bagh', about: 'An old course among tombs, thorn scrub and peacocks', holes: C_BAGH, th: [0.1, 0.1, 0.62, 1], sunArc: 0.42, sunLow: [0.3, 0.2], ridge: 0.05, haze: 2.3, rain: 0, songbirds: 0.5, peacock: 1, kites: 11,
     def: { land: 1, bunkD: 0.6, ruins: [], mt: { h0: 5, amp: 1.1, f: 0.006, cor: 0.85, cw: [14, 45], rim: 3, rim0: 165, floor: 1.6 }, trees: { k: 1.5, gap: 22, scrub: 2.4 } }, say: ['Levelling the old garden', 'Planting thorn trees, and letting the peacocks in'],
     models: ['kikar', 'shade', 'myrtle', 'tomb', 'peacock', 'deer', 'snag'], bushes: ['myrtle'], scrub: 'myrtle', spec: null, crickets: 0.7, pelicans: 0,
     mix: { ham: [['shade', 1]], dune: [['kikar', 1]], up: [['kikar', 0.58], ['shade', 1]] } },

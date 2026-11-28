@@ -94,10 +94,11 @@ fn kar(c: vec3f) -> vec4f { let w = 1. / (1. + max(c.r, max(c.g, c.b))); return 
 // g.mis.w says how warm the light is: 1 at sunrise and sunset, when the sun is low and golden, less as it climbs
 // and the day turns clear and blue.
 const S_G = S_SS + /*wgsl*/`
-struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f, th: vec4f, lake: vec4f };
+struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f, fogp: vec4f, wind: vec4f, hole: vec4f, ball: vec4f, th: vec4f, lake: vec4f, wx: vec4f };
 // g.th is the course's weather: x how much cloud, y how grey and cool the light, z how dry the turf
+// g.wx is the weather of the day: x how hard it rains, y how overcast (the sun all but gone, the light from the whole sky), z how wet the ground
 fn grey(c: vec3f, k: f32) -> vec3f { let l = dot(c, vec3f(.3, .5, .2)); return mix(c, vec3f(l) * vec3f(.86, .94, 1.06), k); }
-fn sunc() -> vec3f { return grey(mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w), g.th.y * .55) * (1. - .3 * g.th.y); }
+fn sunc() -> vec3f { return grey(mix(vec3f(4.3, 3.9, 3.4), vec3f(4.8, 2.9, 1.3), g.mis.w), g.th.y * .55) * (1. - .3 * g.th.y) * (1. - .82 * g.wx.y); }
 const TAU = 6.2831853;
 const LOW = ${LV > 1};
 const FA = .0005;
@@ -116,7 +117,7 @@ fn skyc(rd: vec3f, sun: vec3f) -> vec3f {
   let y = sat(rd.y); let a = azi(rd, sun); let gl = a * a * a; let w = g.mis.w;
   let hz = mix(mix(vec3f(.72, .84, 1.02), vec3f(.40, .40, .52), w), mix(vec3f(1.05, 1.02, .95), vec3f(1.6, .82, .34), w), gl);
   let md = mix(mix(vec3f(.24, .44, .88), vec3f(.13, .26, .58), w), mix(vec3f(.44, .58, .92), vec3f(.50, .42, .44), w), gl * .7);
-  return grey(mix(mix(hz, md, ss(0., .24, y)), mix(vec3f(.075, .21, .62), vec3f(.04, .115, .38), w), ss(.1, .85, y)), g.th.y * .7) * (1. - .18 * g.th.y);
+  return grey(mix(mix(hz, md, ss(0., .24, y)), mix(vec3f(.075, .21, .62), vec3f(.04, .115, .38), w), ss(.1, .85, y)), g.th.y * .7) * (1. - .18 * g.th.y) * (1. - .38 * g.wx.y);   // (and darker under a lid of cloud)
 }
 // haze density at height y, and its optical depth along a ray
 fn fdens(y: f32) -> f32 { return (FA + FB * exp(min((g.fogp.x - y) / FH, 2.5))) * g.fogp.y; }
@@ -126,7 +127,7 @@ fn ftau(ro: vec3f, rd: vec3f, d: f32) -> f32 {
   return (FA * d + FB * exp(min((g.fogp.x - ro.y) / FH, 2.5)) * i) * g.fogp.y;
 }
 // colour of the skylight the haze scatters towards the eye (the sun's share is added by the light shaft pass)
-fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); let w = g.mis.w; return grey(mix(mix(vec3f(.50, .60, .78), vec3f(.27, .32, .46), w), mix(vec3f(.82, .82, .80), vec3f(.60, .40, .24), w), a * a * a) * (1. + .3 * sat(rd.y)), g.th.y * .7) * (1. - .15 * g.th.y); }
+fn fogc(rd: vec3f) -> vec3f { let a = azi(rd, g.sun.xyz); let w = g.mis.w; return grey(mix(mix(vec3f(.50, .60, .78), vec3f(.27, .32, .46), w), mix(vec3f(.82, .82, .80), vec3f(.60, .40, .24), w), a * a * a) * (1. + .3 * sat(rd.y)), g.th.y * .7) * (1. - .15 * g.th.y) * (1. - .32 * g.wx.y); }
 // how strongly haze throws sunlight forward
 fn phase(mu: f32) -> f32 { let k = 1.4 - 1.25 * mu; return .06 + .10 / (k * sqrt(k)); }
 `;
@@ -162,7 +163,9 @@ fn open(p: vec3f) -> f32 { return mix(1. - .6 * gmap(p).r, 1., ss(4., 14., p.y -
 fn amb(n: vec3f, o: f32) -> vec3f {
   let up = n.y * .5 + .5; let sd = sat(dot(n.xz, normalize(g.sun.xz)) * .5 + .5);
   let w = g.mis.w; let sky = mix(mix(vec3f(.27, .38, .62), vec3f(.20, .29, .50), w), mix(vec3f(.50, .52, .56), vec3f(.60, .44, .30), w), sd * sd * (1. - .5 * up));
-  return mix(vec3f(.085, .075, .052), sky, up * up * (3. - 2. * up)) * o * (1. + .95 * g.th.w);   // (more light gets about in a bright forest)
+  let a = mix(vec3f(.085, .075, .052), sky, up * up * (3. - 2. * up)) * o * (1. + .95 * g.th.w);   // (more light gets about in a bright forest)
+  // under cloud the light comes from the whole sky: more of it, and grey
+  return mix(a, vec3f(dot(a, vec3f(.3, .5, .2))) * vec3f(.92, .98, 1.06), g.wx.y * .8) * (1. + .65 * g.wx.y);
 }
 fn fog(c: vec3f, wp: vec3f) -> vec3f {
   let v = wp - g.cam.xyz; let d = length(v); let rd = v / d;
@@ -199,7 +202,7 @@ fn clouds(rd: vec3f, sun: vec3f) -> vec4f {
   let warm = grey(mix(vec3f(1.5, 1.46, 1.4), mix(vec3f(.85, .60, .52), vec3f(2.0, 1.2, .62), a2), wm), g.th.y * .6);
   let cool = grey(mix(vec3f(.52, .58, .72), mix(vec3f(.26, .27, .40), vec3f(.55, .38, .38), a2), wm), g.th.y * .6) * (1. - .35 * g.th.y);
   let cc = max(cu, ci);
-  return vec4f(mix(mix(cool, warm, lit), warm, .6 * ci / (cc + 1e-3)), cc * .88);
+  return vec4f(mix(mix(cool, warm, lit), warm, .6 * ci / (cc + 1e-3)) * (1. - .45 * g.wx.y), cc * .88);
 }
 `;
 
@@ -255,7 +258,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   alb = mix(alb, vec3f(.52, .47, .37) * (.85 + .2 * hgt + .1 * rk * fk), bunk);
   // wet by the water: the beach below the last wave, the banks of creek and lagoon; darker still under water
   let wet = ss(.40, .10, i.wp.y) * (1. - turf) * (1. - rock);
-  alb *= mix(1., .5, wet) * mix(1., .55, ss(.0, -1.2, i.wp.y));
+  alb *= mix(1., .5, wet) * mix(1., .55, ss(.0, -1.2, i.wp.y)) * (1. - .2 * g.wx.z);   // (and all of it darker in the rain)
   // the cup and its rim
   let hd = distance(p, g.hole.xy);
   alb = mix(alb, vec3f(.55), ss(.072, .064, hd) * .7); alb = mix(alb, vec3f(.003), ss(.058, .053, hd));
@@ -275,7 +278,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   c += alb * E * pow(1. - ndv, 3.) * sat(dot(-V, L) * .5 + .5) * 1.2 * turf;
   c += E * pow(sat(dot(N, normalize(V + L))), 40.) * ndl * (.04 * sd + .7 * wet);
   var R = reflect(-V, N); R.y = abs(R.y) + .02;
-  c = mix(c, skyc(normalize(R), L), wet * (.03 + .97 * pow(1. - ndv, 5.)) * .75);
+  c = mix(c, skyc(normalize(R), L), max(wet, g.wx.z * mix(.10, .22, turf)) * (.03 + .97 * pow(1. - ndv, 5.)) * .75);   // (rain leaves a sheen, most on mown turf)
   // A mountain stream: water over its bed. It runs the way the ground falls, along the channel; the steeper the
   // bed, the whiter the water, and over a ledge it is drawn falling down the face
   if (sdw > -.4) {
@@ -591,7 +594,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) rd: vec3f };
   let cl = clouds(rd, sun);
   c = mix(c, cl.rgb, cl.a);
   let mu = max(dot(rd, sun), 0.);
-  c += sunc() * (ss(.99962, .99985, mu) * 12. + pow(mu, 900.) * .8 + pow(mu, 60.) * .1 + pow(mu, 8.) * .015) * (1. - .85 * cl.a);
+  c += sunc() * (ss(.99962, .99985, mu) * 12. + pow(mu, 900.) * .8 + pow(mu, 60.) * .1 + pow(mu, 8.) * .015) * (1. - .85 * cl.a) * (1. - g.wx.y);   // (no sun to be seen through a lid of cloud)
   // the far shore across the marsh: a low line of trees, none out to sea
   let hx = normalize(rd.xz + vec2f(1e-5, 0.)); let an = atan2(hx.y, hx.x); let cs = vec2f(cos(an), sin(an));
   let land = ss(-.15, .45, -hx.y) * (1. - g.th.w);
@@ -699,6 +702,21 @@ fn quad(i: u32) -> vec2f { return vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.; }
   return o;
 }
 @fragment fn fsMote(i: VO) -> @location(0) vec4f { let m = ss(1., .2, length(i.uv)); return vec4f(min(i.col * m * m, vec3f(8.)), 0.); }
+// Rain: the same scattered points, each drawn as a thin streak along the way it falls (down, and slanted by the wind),
+// in a box that goes along with the eye. Pale against the grey, and fainter the further off
+@vertex fn vsRain(@builtin(vertex_index) vi: u32, @location(0) a: vec4f) -> VO {
+  var o: VO; let q = quad(vi); let t = g.cam.w; let B = 20.;
+  let fall = vec3f(g.wind.x * g.wind.z * 2.2, -(8.5 + 3. * a.w), g.wind.y * g.wind.z * 2.2);
+  var p = a.xyz * B + fall * t;
+  p = g.cam.xyz + (fract((p - g.cam.xyz) / B + .5) - .5) * B;
+  let v = p - g.cam.xyz; let d = length(v); let rd = v / d; let fd = normalize(fall);
+  let sd = normalize(cross(fd, rd));
+  let w = p + fd * (q.y * (.22 + .2 * a.w)) + sd * (q.x * max(.004, d * .0011));
+  o.cp = g.vp * vec4f(w, 1.); o.uv = q;
+  o.col = fogc(rd) * (.5 * g.wx.x * ss(B * .5, B * .32, d) * ss(.3, 1.6, d));
+  return o;
+}
+@fragment fn fsRain(i: VO) -> @location(0) vec4f { let m = (1. - abs(i.uv.x)) * (1. - i.uv.y * i.uv.y); return vec4f(i.col * m, 0.); }
 `;
 
 // ---------------------------------------------------------------- golf: the ball, lines drawn in the air, sea birds

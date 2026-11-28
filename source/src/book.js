@@ -172,6 +172,7 @@ function bookShow(n) {
     t.push(mine ? `Numbers are yards from your ball${strokes ? ' (' + LIES[surfAt(B[0], B[2])].toLowerCase() + ', ' + yd(hypot(PIN[0] - B[0], PIN[1] - B[2])) + ' to the pin)' : ' on the tee'}` : 'Numbers are yards from the tee');
     t.push('Rings every 50 · water: reach · carry · green: front · middle · back');
     t.push(`Pin ${yd(K.gf + (PIN[0] - GRN[0]) * K.ax + (PIN[1] - GRN[1]) * K.az)} on from the front · the green's lines are 4 in of height apart, arrows run downhill`);
+    t.push(BEST.h[n] ? `Your best here: ${BEST.h[n]}` + (BEST.r ? ` · your best round: ${BEST.r}` : '') : 'Not played yet');
     bkEl.info.textContent = ''; t.forEach((s, i) => { const p = document.createElement(i < 2 ? 'b' : 'span'); p.textContent = s; bkEl.info.append(p); });
   });
 }

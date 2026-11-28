@@ -34,6 +34,9 @@ function mkSound(ac) {
   // It comes from the side the ocean is on, and follows the same clock as the waves on screen
   const surfPan = N(StereoPannerNode, {}, out), roar = G(0, surfPan), wash = G(0, surfPan);
   src(nb, 0.8, BQ('lowpass', 420, 0.5, roar)); src(nb, 3.4, BQ('bandpass', 2400, 0.35, wash)); src(nb, 0.021, G(0.04, roar.gain));
+  // rain: a steady hiss, with a lower patter under it
+  const rainG = G(0, out);
+  src(nw, 0.8, BQ('highpass', 2600, 0.5, G(0.5, rainG))); src(nb, 3.1, BQ('bandpass', 1100, 0.4, rainG));
   // crickets: one high tone, switched on in short trills
   const crick = G(0, out), cg = G(0, crick);
   N(OscillatorNode, { frequency: 4350 }, cg); N(OscillatorNode, { frequency: 4480 }, G(0.5, cg));
@@ -66,7 +69,10 @@ function mkSound(ac) {
     const now = ac.currentTime, t = now + 0.04;
     if (now <= lt) return; lt = now;
     const x = F[CX], z = F[CZ], high = clamp((F[CY] - max(gh(x, z), 0) - 6) / 50, 0, 1);
-    windLo.gain.setTargetAtTime(0.05 + 0.09 * F[GUST] + 0.1 * high, t, 0.8); windHi.gain.setTargetAtTime((0.008 + 0.03 * F[GUST] * F[GUST]) * (1 + high), t, 0.8);
+    // (in foul weather the wind is up, and it rains as hard as the course gets it)
+    const blow = 1 + 0.8 * FOUL, rainy = FOUL * (TH.rain === undefined ? 1 : TH.rain);
+    windLo.gain.setTargetAtTime((0.05 + 0.09 * F[GUST] + 0.1 * high) * blow, t, 0.8); windHi.gain.setTargetAtTime((0.008 + 0.03 * F[GUST] * F[GUST]) * (1 + high) * blow, t, 0.8);
+    rainG.gain.setTargetAtTime(0.045 * rainy, t, 1.2);
     // the sea: how far off the beach is, and on which side. Each wave swells, breaks and hisses away
     if (HO.land) {
       // inland there is no sea. The same two sounds make running water: the nearer and the steeper the stream, the louder
@@ -81,7 +87,7 @@ function mkSound(ac) {
     }
     // crickets where the marsh is near
     const mar = MARF[fidx(x, z)] > 0.3 || MARF[fidx(x, z - 25)] > 0.3 ? 1 : 0.3;
-    crick.gain.setTargetAtTime(0.009 * mar * (1 - high) * TH.crickets, t, 1);
+    crick.gain.setTargetAtTime(0.009 * mar * (1 - high) * TH.crickets * (1 - FOUL), t, 1);
     if (t > tC) { // a trill of three or four chirps
       let tt = t; const n = 3 + (Math.random() * 2 | 0);
       for (let k = 0; k < n; k++) { cg.gain.setValueAtTime(0, tt); cg.gain.linearRampToValueAtTime(1, tt + 0.012); cg.gain.linearRampToValueAtTime(0, tt + 0.03); tt += 0.042; }
@@ -89,7 +95,7 @@ function mkSound(ac) {
     }
     // a gull calls from where one is flying: a few falling cries
     // songbirds, where a course has them: a few quick notes, rising or falling, from somewhere in the trees
-    if (TH.songbirds && t > tS) {
+    if (TH.songbirds && !FOUL && t > tS) {
       const f = 2700 + Math.random() * 2300, n = 2 + (Math.random() * 4 | 0), pan = Math.random() * 1.6 - 0.8, vol = (0.005 + Math.random() * 0.011) * (1 - high); let tt = t;
       for (let k = 0; k < n; k++) { const d = 0.05 + Math.random() * 0.09, up = Math.random() < 0.5; play(cry, tt, f * (up ? 0.86 : 1.16), f * (up ? 1.16 : 0.86), d, vol, 0.012, pan); tt += d + 0.04 + Math.random() * 0.07; }
       tS = tt + (1.2 + Math.random() * 6) / TH.songbirds;

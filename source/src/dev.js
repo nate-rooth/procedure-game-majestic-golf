@@ -3,7 +3,7 @@
 // ============================================================================
 // window.DF gives scripts (screenshots, tests) a handle on the running scene
 window.DF = {
-  F, get T() { return T; }, get Wd() { return Wd; }, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB, get HOLES() { return HOLES; }, get ROUND() { return ROUND; }, get CN() { return CN; }, COURSES,
+  F, get T() { return T; }, get Wd() { return Wd; }, BIRDS, MODELS, POSES, SUN, B, CLUBS, UB, get HOLES() { return HOLES; }, get ROUND() { return ROUND; }, get CN() { return CN; }, get PIN() { return PIN; }, get PINR() { return PINR; }, set pinr(v) { PINR = v; }, golfSky, get BEST() { return BEST; }, COURSES,
   course: (c, n = 0, play = 0) => loadHole(n, play, c),
   get trail() { return Array.from(TRL.subarray(0, trN * 3)); },
   book: (n) => bookOpenAt(n), bookShow: (n) => bookShow(n), bookClose: () => bookClose(), BOOK,
